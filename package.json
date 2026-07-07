@@ -1,0 +1,32 @@
+{
+  "name": "infographic-factory",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": "bundle.cjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node scripts/verify-demo.js",
+    "build:exe": "npx esbuild src/server.js --bundle --platform=node --format=cjs --outfile=bundle.cjs --packages=external --define:import.meta.url=\"\\\"file:///C:/snapshot/bundle.cjs\\\"\" --banner:js=\"globalThis.DOMMatrix=class{};globalThis.ImageData=class{};globalThis.Path2D=class{};\" && pkg -t node18-win-x64 --compress GZip --out-path dist ."
+  },
+  "dependencies": {
+    "@google/genai": "^2.8.0",
+    "express": "^5.1.0",
+    "mammoth": "^1.12.0",
+    "multer": "^2.2.0",
+    "pdf-parse": "^2.4.5"
+  },
+  "devDependencies": {
+    "pkg": "^5.8.1"
+  },
+  "pkg": {
+    "assets": [
+      "public/**/*",
+      "data/**/*",
+      "prompts/**/*"
+    ],
+    "targets": [
+      "node18-win-x64"
+    ]
+  }
+}

@@ -1,0 +1,249 @@
+[
+  {
+    "id": "poem_review_card",
+    "contentPackIds": ["primary_poems_75"],
+    "name": "收藏复习图",
+    "purpose": "memory",
+    "description": "适合资料号、家长收藏和老师转发，突出原文、作者和复习要点。",
+    "suitableFor": "小红书资料号、家长收藏、老师转发",
+    "defaultStyleId": "fresh_textbook",
+    "includedFields": ["诗名", "作者", "朝代", "原文", "重点字词", "简短译文", "高频考点"],
+    "pages": [
+      {
+        "id": "review",
+        "name": "复习卡",
+        "instruction": "生成一张收藏复习型古诗卡，突出诗名、作者朝代、原文和适合复习的重点提示。"
+      }
+    ]
+  },
+  {
+    "id": "poem_explain_card",
+    "contentPackIds": ["primary_poems_75"],
+    "name": "注释译文讲解图",
+    "purpose": "explain",
+    "description": "适合知识拆解型笔记，让用户一眼看懂古诗意思。",
+    "suitableFor": "古诗讲解、知识拆解、课堂资料",
+    "defaultStyleId": "fresh_textbook",
+    "includedFields": ["原文", "分句注释", "白话译文", "主题思想", "赏析一句话"],
+    "pages": [
+      {
+        "id": "explain",
+        "name": "讲解卡",
+        "instruction": "生成一张古诗讲解信息图，用清晰层级展示原文、注释、译文和主题理解。"
+      }
+    ]
+  },
+  {
+    "id": "poem_recite_checkin",
+    "contentPackIds": ["primary_poems_75"],
+    "name": "背诵打卡图",
+    "purpose": "practice",
+    "description": "适合日更打卡、家长群和打印练习，默认生成题目页和答案页。",
+    "suitableFor": "日更打卡、家长群、打印资料",
+    "defaultStyleId": "exercise_book",
+    "includedFields": ["第 X 天", "诗名", "原文", "挖空默写", "答案"],
+    "pages": [
+      {
+        "id": "practice",
+        "name": "默写页",
+        "instruction": "生成一张古诗背诵打卡练习页，保留诗名和作者，将部分诗句设计成挖空默写。"
+      },
+      {
+        "id": "answer",
+        "name": "答案页",
+        "instruction": "生成一张古诗背诵答案页，展示完整原文，并用清楚方式标注答案。"
+      }
+    ]
+  },
+  {
+    "id": "poem_scene_illustration",
+    "contentPackIds": ["primary_poems_75"],
+    "name": "诗意插画图",
+    "purpose": "understand",
+    "description": "适合低龄孩子和亲子教育，用画面帮助理解诗句。",
+    "suitableFor": "亲子教育、低龄理解、审美类账号",
+    "defaultStyleId": "blackboard_class",
+    "includedFields": ["诗句", "诗中场景", "意象关键词", "儿童解释"],
+    "pages": [
+      {
+        "id": "scene",
+        "name": "诗意场景",
+        "instruction": "生成一张诗意场景插画，让诗中画面形象化呈现，文字只保留诗名、作者和一句核心诗句。"
+      }
+    ]
+  },
+  {
+    "id": "poem_xhs_note",
+    "contentPackIds": ["primary_poems_75"],
+    "name": "小红书多页笔记",
+    "purpose": "combo",
+    "description": "适合做系列内容，自动生成封面、原文、讲解、考点和练习页。",
+    "suitableFor": "小红书系列笔记、合集内容、资料号日更",
+    "defaultStyleId": "xiaohongshu_cover",
+    "includedFields": ["封面", "原文", "注释", "译文", "考点", "练习"],
+    "pages": [
+      {
+        "id": "cover",
+        "name": "封面",
+        "instruction": "生成小红书强封面，标题突出这首诗的资料价值和收藏感。"
+      },
+      {
+        "id": "original",
+        "name": "原文页",
+        "instruction": "生成原文页，清晰展示诗名、作者、朝代和完整原文。"
+      },
+      {
+        "id": "explain",
+        "name": "注释译文页",
+        "instruction": "生成注释译文页，用适合小学生理解的语言解释重点字词和大意。"
+      },
+      {
+        "id": "exam",
+        "name": "考点页",
+        "instruction": "生成考点页，展示常考句、表达情感、容易写错或理解错的地方。"
+      },
+      {
+        "id": "practice",
+        "name": "练习页",
+        "instruction": "生成练习页，包含默写、选择或简答题。"
+      },
+      {
+        "id": "answer",
+        "name": "答案页",
+        "instruction": "生成答案解析页，简洁展示练习答案。"
+      }
+    ]
+  },
+  {
+    "id": "knowledge_flash_card",
+    "contentPackIds": ["primary_knowledge_1_6"],
+    "name": "数学知识点速记卡",
+    "purpose": "memory",
+    "description": "适合数学考前复习和收藏，突出核心结论、公式口诀和易错提醒。",
+    "suitableFor": "考前复习、收藏型笔记、家长转发",
+    "defaultStyleId": "fresh_textbook",
+    "includedFields": ["年级", "学科", "知识点", "核心结论", "记忆口诀", "易错提醒"],
+    "pages": [
+      {
+        "id": "flash",
+        "name": "速记卡",
+        "instruction": "生成一张知识点速记卡，突出核心结论、记忆口诀和易错提醒。"
+      }
+    ]
+  },
+  {
+    "id": "knowledge_example_explain",
+    "contentPackIds": ["primary_knowledge_1_6"],
+    "name": "数学例题讲解图",
+    "purpose": "explain",
+    "description": "适合数学概念和典型例题，按步骤讲清楚。",
+    "suitableFor": "例题讲解、方法拆解、课堂板书",
+    "defaultStyleId": "blackboard_class",
+    "includedFields": ["题目", "解题思路", "步骤拆解", "答案", "易错点"],
+    "pages": [
+      {
+        "id": "example",
+        "name": "例题讲解",
+        "instruction": "生成一张例题讲解信息图，按步骤展示解题思路、答案和易错点。"
+      }
+    ]
+  },
+  {
+    "id": "knowledge_daily_practice",
+    "contentPackIds": ["primary_knowledge_1_6"],
+    "name": "每日一练图",
+    "purpose": "practice",
+    "description": "适合打卡、作业和家长群，默认生成练习页和答案解析页。",
+    "suitableFor": "每日打卡、作业图、家长群",
+    "defaultStyleId": "exercise_book",
+    "includedFields": ["年级", "学科", "3-5 道练习题", "作答区", "答案解析"],
+    "pages": [
+      {
+        "id": "practice",
+        "name": "练习页",
+        "instruction": "生成一张每日一练页面，题目清楚，预留作答空间，适合学生直接练习。"
+      },
+      {
+        "id": "answer",
+        "name": "答案解析页",
+        "instruction": "生成一张答案解析页，展示答案和关键解题提示。"
+      }
+    ]
+  },
+  {
+    "id": "knowledge_visual_explain",
+    "contentPackIds": ["primary_knowledge_1_6"],
+    "name": "图解理解卡",
+    "purpose": "understand",
+    "description": "适合抽象知识可视化，用图示或场景帮助理解。",
+    "suitableFor": "抽象知识可视化、低龄理解、课堂展示",
+    "defaultStyleId": "blackboard_class",
+    "includedFields": ["知识点标题", "图解画面", "标注说明", "一句话总结"],
+    "pages": [
+      {
+        "id": "visual",
+        "name": "图解卡",
+        "instruction": "生成一张图解理解卡，把知识点转化成直观画面，并加入少量标注。"
+      }
+    ]
+  },
+  {
+    "id": "knowledge_xhs_collection",
+    "contentPackIds": ["primary_knowledge_1_6"],
+    "name": "小红书数学知识点合集",
+    "purpose": "combo",
+    "description": "适合教育资料号做系列笔记，包含封面、讲解、例题、易错和练习。",
+    "suitableFor": "小红书资料号、知识点合集、系列笔记",
+    "defaultStyleId": "xiaohongshu_cover",
+    "includedFields": ["封面", "知识说明", "例题", "易错点", "练习", "答案解析"],
+    "pages": [
+      {
+        "id": "cover",
+        "name": "封面",
+        "instruction": "生成小红书知识点合集封面，突出年级、学科和收藏价值。"
+      },
+      {
+        "id": "concept",
+        "name": "知识说明页",
+        "instruction": "生成知识点说明页，用清晰语言解释核心概念。"
+      },
+      {
+        "id": "example",
+        "name": "例题页",
+        "instruction": "生成例题页，展示题目和解题步骤。"
+      },
+      {
+        "id": "pitfall",
+        "name": "易错点页",
+        "instruction": "生成易错点页，提醒学生常见错误和避坑方法。"
+      },
+      {
+        "id": "practice",
+        "name": "练习页",
+        "instruction": "生成练习页，包含 3 道左右相关练习题。"
+      },
+      {
+        "id": "answer",
+        "name": "答案解析页",
+        "instruction": "生成答案解析页，给出答案和简短解析。"
+      }
+    ]
+  },
+  {
+    "id": "custom_single_page",
+    "contentPackIds": ["custom"],
+    "name": "自定义内容信息图",
+    "purpose": "explain",
+    "description": "将用户上传或输入的自定义内容按模块生成信息图，每个模块对应一张图，适合知识总结、报告摘要、课程笔记等场景。",
+    "suitableFor": "自定义上传文件、粘贴内容、通用信息图",
+    "defaultStyleId": "fresh_textbook",
+    "includedFields": ["标题", "核心内容", "摘要要点"],
+    "pages": [
+      {
+        "id": "main",
+        "name": "内容图",
+        "instruction": "根据以下自定义内容生成一张信息图，突出核心要点和标题，排版清晰美观，内容精炼易读。"
+      }
+    ]
+  }
+]

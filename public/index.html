@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>教育信息图批量工作台</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand-block">
+          <p class="eyebrow">Infographic Factory</p>
+          <h1>教育信息图批量工作台</h1>
+          <p class="brand-subtitle">把古诗、数学知识点和练习素材批量转成统一风格的发布图片。</p>
+        </div>
+        <div class="overview-strip" aria-label="当前工作台概览">
+          <div class="overview-card">
+            <span>内容库</span>
+            <strong id="totalContentStat">加载中</strong>
+          </div>
+          <div class="overview-card">
+            <span>当前方案</span>
+            <strong id="planStat">未选择</strong>
+          </div>
+          <div class="overview-card">
+            <span>预计输出</span>
+            <strong id="outputStat">0 张</strong>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span id="configStatus" class="status-pill">配置未加载</span>
+          <button id="settingsButton" class="icon-button" type="button" title="模型设置" aria-label="模型设置">⚙</button>
+          <button id="generateTopButton" class="primary-button" type="button">开始生成</button>
+        </div>
+      </header>
+
+      <div class="source-tabs-row" aria-label="数据源类型切换区">
+        <div class="source-tabs-shell">
+          <div class="source-tabs" role="tablist" aria-label="数据源类型">
+            <button id="presetContentTab" class="source-tab active" type="button" role="tab" aria-selected="true">预制内容</button>
+            <button id="customContentTab" class="source-tab" type="button" role="tab" aria-selected="false">自定义内容</button>
+          </div>
+          <span class="source-tabs-hint">切换下方 01-03 内容工作区</span>
+        </div>
+      </div>
+
+      <main class="workspace">
+        <section class="source-workspace" aria-label="数据源工作区">
+          <div id="presetContentPane" class="source-pane active" role="tabpanel" aria-labelledby="presetContentTab">
+            <section class="panel list-panel" aria-labelledby="listTitle">
+              <div class="panel-heading">
+                <div>
+                  <p class="section-index" id="indexSelectContent">01</p>
+                  <h2 id="listTitle">选择内容</h2>
+                </div>
+                <div style="display: flex; gap: 12px; align-items: center;">
+                  <span id="packMeta" class="muted">等待加载</span>
+                  <span id="selectedCount" class="counter">已选 0 条</span>
+                </div>
+              </div>
+
+              <div class="list-workspace">
+                <!-- Content Pack Dropdown at the top of the combined card -->
+                <div class="pack-select-row" style="margin-bottom: 12px; width: 100%;">
+                  <select id="contentPackSelect" style="width: 100%;"></select>
+                  <p id="packDescription" style="margin-top: 6px; font-size: 12px; color: var(--text-muted);">选择一个内置资料库后，右侧会显示对应的生成方案。</p>
+                </div>
+
+                <!-- Single search box and button row -->
+                <div class="filter-grid compact-filters">
+                  <div class="search-field-wrapper" style="flex: 1;">
+                    <input id="searchInput" type="search" placeholder="输入标题、标签或正文关键词" style="width: 100%; height: 40px;" />
+                  </div>
+                  <!-- Keep these hidden so JS bindings do not throw -->
+                  <label style="display: none;">
+                    <span>学科</span>
+                    <select id="subjectFilter"></select>
+                  </label>
+                  <label style="display: none;">
+                    <span>年级</span>
+                    <select id="gradeFilter"></select>
+                  </label>
+                  <label style="display: none;">
+                    <span>生成状态</span>
+                    <select id="generatedFilter">
+                      <option value="all">全部</option>
+                      <option value="ungenerated">未生成</option>
+                      <option value="generated">已生成</option>
+                    </select>
+                  </label>
+                  <button id="searchButton" class="secondary-button search-button" type="button">搜索</button>
+                </div>
+
+                <div class="list-toolbar">
+                  <span id="itemMeta" class="muted">等待加载</span>
+                </div>
+
+                <div id="itemList" class="item-list" aria-live="polite"></div>
+              </div>
+            </section>
+          </div>
+
+          <div id="customContentPane" class="source-pane custom-source-pane" role="tabpanel" aria-labelledby="customContentTab">
+            <section class="panel custom-content-panel" aria-labelledby="customTitle">
+              <div class="panel-heading">
+                <div>
+                  <p class="section-index" id="indexCustom">01</p>
+                  <h2 id="customTitle">自定义内容</h2>
+                </div>
+                <span id="customItemCount" class="counter">0 个模块</span>
+              </div>
+
+              <p class="custom-mode-hint">选择以下任一方式导入内容，系统将自动拆分为可生成的模块。</p>
+
+              <div class="custom-input-cards">
+                <div class="custom-input-card">
+                  <div class="custom-input-card-header">
+                    <span class="custom-input-card-icon">📄</span>
+                    <div>
+                      <h3>上传文件</h3>
+                      <p class="custom-hint">支持 PDF、Markdown、Word (.docx)、TXT，最大 5MB</p>
+                    </div>
+                  </div>
+                  <div class="upload-drop-zone" id="uploadDropZone">
+                    <input type="file" id="fileInput" accept=".pdf,.md,.docx,.txt" hidden />
+                    <span class="upload-icon">+</span>
+                    <span>点击或拖拽文件到此处</span>
+                  </div>
+                  <div id="uploadStatus" class="upload-status"></div>
+                </div>
+
+                <div class="custom-input-divider">
+                  <span>或</span>
+                </div>
+
+                <div class="custom-input-card">
+                  <div class="custom-input-card-header">
+                    <span class="custom-input-card-icon">✏️</span>
+                    <div>
+                      <h3>直接编辑</h3>
+                      <p class="custom-hint">粘贴或输入内容，点击下方按钮拆分</p>
+                    </div>
+                  </div>
+                  <textarea id="customTextarea" placeholder="在此输入或粘贴内容...&#10;&#10;系统会根据内容量自动拆分，每个模块生成一张图片。&#10;内容过少（不足50字）时会提示无法处理。"></textarea>
+                  <button id="parseTextButton" class="secondary-button full-width" type="button">解析并拆分</button>
+                </div>
+              </div>
+
+              <div id="customWarnings" class="custom-warnings"></div>
+
+              <div id="customModuleList" class="custom-module-list">
+                <div class="list-empty">上传文件或输入内容后，拆分结果会显示在这里</div>
+              </div>
+            </section>
+          </div>
+
+          <section id="flowPanel" class="panel flow-panel" aria-labelledby="flowTitle">
+            <div class="panel-heading">
+              <div>
+                <p class="section-index" id="indexFlow">02</p>
+                <h2 id="flowTitle">生成方案</h2>
+              </div>
+              <span id="planMeta" class="muted">选择用途</span>
+            </div>
+
+            <div class="content-scroll">
+              <div id="planGrid" class="plan-grid"></div>
+            </div>
+          </section>
+
+          <section class="panel settings-panel" aria-labelledby="styleTitle">
+            <div class="panel-heading compact-heading">
+              <div>
+                <p class="section-index" id="indexSettings">03</p>
+                <h2 id="styleTitle">生成设置</h2>
+              </div>
+            </div>
+
+            <div class="settings-stack">
+              <div id="runSummary" class="run-summary"></div>
+
+              <div>
+                <h3 class="setting-title">视觉风格</h3>
+                <div id="styleGrid" class="style-grid"></div>
+              </div>
+
+              <div>
+                <h3 class="setting-title">图片比例</h3>
+                <div id="ratioGroup" class="ratio-group" role="radiogroup"></div>
+              </div>
+
+              <div>
+                <h3 class="setting-title">图片分辨率</h3>
+                <div id="imageSizeGroup" class="resolution-group" role="radiogroup"></div>
+              </div>
+
+              <label>
+                <span>本地输出目录</span>
+                <input id="outputDirInput" type="text" placeholder="例如 E:\AISpace2\InfographicFactory\output" />
+              </label>
+            </div>
+          </section>
+        </section>
+
+        <aside class="result-column">
+          <section class="panel result-panel" aria-labelledby="resultTitle">
+            <div class="panel-heading">
+              <div>
+                <p class="section-index">04</p>
+                <h2 id="resultTitle">生成结果</h2>
+              </div>
+              <span id="previewStatus" class="muted">等待生成</span>
+            </div>
+            <div id="previewGrid" class="preview-grid" aria-live="polite">
+              <div class="preview-empty">生成后的图片会显示在这里</div>
+            </div>
+          </section>
+
+          <section class="panel progress-panel" aria-labelledby="progressTitle">
+            <div class="panel-heading compact-heading">
+              <div>
+                <p class="section-index">状态</p>
+                <h2 id="progressTitle">生成状态</h2>
+              </div>
+            </div>
+            <div class="progress-line">
+              <div id="progressBar" class="progress-bar"></div>
+            </div>
+            <div class="progress-copy">
+              <strong id="progressText">已完成 0 / 0</strong>
+              <span id="runStatus" class="muted">等待开始</span>
+            </div>
+            <div id="generateHint" class="generate-hint" aria-live="polite"></div>
+            <button id="generateButton" class="primary-button full-width" type="button">开始生成</button>
+            <pre id="messageBox" class="message-box"></pre>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <div id="settingsModal" class="modal-backdrop" hidden>
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modelTitle">
+        <div class="modal-heading">
+          <div>
+            <p class="section-index">模型</p>
+            <h2 id="modelTitle">模型配置</h2>
+          </div>
+          <button id="closeSettingsButton" class="icon-button" type="button" title="关闭" aria-label="关闭">×</button>
+        </div>
+        <div class="form-grid modal-form">
+          <label>
+            <span>生图平台</span>
+            <select id="providerSelect">
+              <option value="gpt">GPT</option>
+              <option value="gemini">Gemini</option>
+              <option value="yunwu">云雾 API</option>
+            </select>
+          </label>
+          <label>
+            <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+              <span>API Key</span>
+              <a href="/help.html" target="_blank" title="查看使用说明与 API Key 获取指南" style="color: var(--primary); text-decoration: none; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; gap: 4px;">❓ 使用说明</a>
+            </div>
+            <div class="key-field">
+              <input id="apiKeyInput" type="password" placeholder="填写对应平台 API Key" autocomplete="off" />
+              <button id="toggleKeyButton" class="ghost-button compact" type="button">显示</button>
+            </div>
+          </label>
+          <label id="modelSelectLabel" style="display: none;">
+            <span>生图子模型 (Model)</span>
+            <select id="modelSelect">
+              <option value="dall-e-3">dall-e-3 (GPT 官方最强生图，推荐)</option>
+              <option value="gpt-image-2">gpt-image-2 (GPT-Image2 聚合生图)</option>
+              <option value="flux">flux (FLUX 高保真画质天花板)</option>
+              <option value="wanx-v1">wanx-v1 (通义万相 东方插画)</option>
+              <option value="custom">-- 自定义输入模型 --</option>
+            </select>
+          </label>
+          <label id="customModelLabel" style="display: none;">
+            <span>自定义模型名称</span>
+            <input id="customModelInput" type="text" placeholder="例如: dall-e-2" />
+          </label>
+          <div class="modal-actions">
+            <span id="saveStatus" class="muted">保存在本地</span>
+            <button id="saveConfigButton" class="secondary-button" type="button">保存配置</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

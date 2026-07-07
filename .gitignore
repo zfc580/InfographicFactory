@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Local config & cache
+.local/
+.codex-openai-docs-cache/
+
+# Build outputs
+dist/
+output/
+
+# AI agent working files
+.agents/
+
+# Logs
+npm-debug.log*
+
+# Environment variables
+.env
+
+# Backup files
+*.bak
+
+# Bundled output
+bundle.cjs
