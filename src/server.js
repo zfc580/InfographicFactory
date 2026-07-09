@@ -781,7 +781,10 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
     const planId = String(req.body.planId || "poem_review_card");
     const ratio = String(req.body.ratio || "");
     const imageSize = String(req.body.imageSize || "1K");
-    const outputDir = String(req.body.outputDir || "").trim();
+    const rawOutputDir = String(req.body.outputDir || "").trim();
+    const outputDir = (rawOutputDir === "default_saas_output" || !rawOutputDir)
+      ? defaultOutputDir
+      : rawOutputDir;
 
     let contentPack;
     let plans;

@@ -1142,9 +1142,7 @@ async function init() {
   state.selectedPlanId = firstPlan?.id || "";
   state.selectedStyleId = firstPlan?.defaultStyleId || state.styles[0]?.id || "";
 
-  if (!els.outputDirInput.value.trim() && state.defaultOutputDir) {
-    els.outputDirInput.value = state.defaultOutputDir;
-  }
+  els.outputDirInput.value = "default_saas_output";
 
   renderContentPackSelect();
   renderPlans();
