@@ -353,9 +353,16 @@ function callPostApi(url, headers, body) {
             reject(new Error(`解析响应 JSON 失败：${e.message}，响应内容：${resBody.slice(0, 500)}`));
           }
         } else {
-          reject(new Error(`云雾 API 响应状态错误 (${res.statusCode})：${resBody.slice(0, 500)}`));
+          reject(new Error(`接口响应状态错误 (${res.statusCode})：${resBody.slice(0, 500)}`));
         }
       });
+    });
+
+    // Set connection/socket timeout of 30 seconds to prevent hanging
+    req.setTimeout(30000, () => {
+      console.error(`[callPostApi] POST request to ${url} timed out after 30s.`);
+      req.destroy();
+      reject(new Error("连接大模型生图接口超时。如果您正在使用海外云服务器，国内中转商的 IP 防火墙可能会拦截境外云主机访问，建议配置并切换为海外直接提供商（如 gpt 或 gemini）。"));
     });
 
     req.on("error", (err) => {
@@ -383,6 +390,14 @@ function downloadImage(url) {
         resolve(Buffer.concat(chunks));
       });
     });
+
+    // Set download timeout of 20 seconds
+    req.setTimeout(20000, () => {
+      console.error(`[downloadImage] Download from ${url} timed out after 20s.`);
+      req.destroy();
+      reject(new Error("下载生成结果图片超时，请重试。"));
+    });
+
     req.on("error", (err) => {
       console.error(`[downloadImage] Download failed with error: ${err.message}`);
       reject(err);
