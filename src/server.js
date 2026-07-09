@@ -329,6 +329,7 @@ function mapRatioToDalleSize(ratio) {
 }
 
 function callPostApi(url, headers, body) {
+  console.log(`[callPostApi] Initializing POST request to ${url}...`);
   return new Promise((resolve, reject) => {
     const urlObj = new URL(url);
     const options = {
@@ -339,10 +340,12 @@ function callPostApi(url, headers, body) {
     };
 
     const req = https.request(options, (res) => {
+      console.log(`[callPostApi] Response headers received. Status code: ${res.statusCode}`);
       let chunks = [];
       res.on("data", (chunk) => chunks.push(chunk));
       res.on("end", () => {
         const resBody = Buffer.concat(chunks).toString("utf8");
+        console.log(`[callPostApi] Response body fully read. Length: ${resBody.length} bytes.`);
         if (res.statusCode >= 200 && res.statusCode < 300) {
           try {
             resolve(JSON.parse(resBody));
@@ -355,16 +358,21 @@ function callPostApi(url, headers, body) {
       });
     });
 
-    req.on("error", reject);
+    req.on("error", (err) => {
+      console.error(`[callPostApi] POST request failed: ${err.message}`);
+      reject(err);
+    });
     req.write(JSON.stringify(body));
     req.end();
   });
 }
 
 function downloadImage(url) {
+  console.log(`[downloadImage] Starting HTTP GET request to: ${url}`);
   return new Promise((resolve, reject) => {
     const client = url.startsWith("https") ? https : http;
-    client.get(url, (res) => {
+    const req = client.get(url, (res) => {
+      console.log(`[downloadImage] HTTP response status: ${res.statusCode}`);
       if (res.statusCode !== 200) {
         reject(new Error(`下载图片失败，状态码：${res.statusCode}`));
         return;
@@ -374,12 +382,18 @@ function downloadImage(url) {
       res.on("end", () => {
         resolve(Buffer.concat(chunks));
       });
-    }).on("error", reject);
+    });
+    req.on("error", (err) => {
+      console.error(`[downloadImage] Download failed with error: ${err.message}`);
+      reject(err);
+    });
   });
 }
 
 async function callYunwuImageApi({ apiKey, prompt, ratio, model }) {
-  const url = "https://api.yunwuai.cc/v1/images/generations";
+  const url = "https://www.yunwuai.cc/v1/images/generations";
+  console.log(`[Yunwu API] Sending request to ${url} using model: ${model || "dall-e-3"}`);
+  
   const headers = {
     "Authorization": `Bearer ${apiKey}`,
     "Content-Type": "application/json"
@@ -393,6 +407,8 @@ async function callYunwuImageApi({ apiKey, prompt, ratio, model }) {
   };
 
   const response = await callPostApi(url, headers, body);
+  console.log("[Yunwu API] Response received successfully.");
+  
   const imgData = response?.data?.[0];
   if (!imgData) {
     throw new Error(`云雾 API 响应成功但未包含图像数据。完整响应：${JSON.stringify(response)}`);
@@ -400,9 +416,12 @@ async function callYunwuImageApi({ apiKey, prompt, ratio, model }) {
 
   let buffer;
   if (imgData.b64_json) {
+    console.log("[Yunwu API] Image data returned as b64_json.");
     buffer = Buffer.from(imgData.b64_json, "base64");
   } else if (imgData.url) {
+    console.log(`[Yunwu API] Image URL returned: ${imgData.url}. Downloading...`);
     buffer = await downloadImage(imgData.url);
+    console.log(`[Yunwu API] Download completed, buffer size: ${buffer.length} bytes.`);
   } else {
     throw new Error(`云雾 API 响应数据既不包含 url 也不包含 b64_json。完整响应：${JSON.stringify(response)}`);
   }
