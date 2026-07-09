@@ -1,4 +1,4 @@
-import sqlite3 from "sqlite3";
+import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -19,50 +19,30 @@ async function getDb() {
   // Make sure .local directory exists
   await fs.mkdir(localDir, { recursive: true });
 
-  return new Promise((resolve, reject) => {
-    const db = new sqlite3.Database(dbPath, (err) => {
-      if (err) {
-        console.error("Failed to connect to SQLite database:", err.message);
-        reject(err);
-      } else {
-        dbInstance = db;
-        resolve(db);
-      }
-    });
-  });
+  dbInstance = new DatabaseSync(dbPath);
+  return dbInstance;
 }
 
 // Promise wrapper for run (INSERT, UPDATE, DELETE)
 export async function dbRun(sql, params = []) {
   const db = await getDb();
-  return new Promise((resolve, reject) => {
-    db.run(sql, params, function (err) {
-      if (err) reject(err);
-      else resolve({ id: this.lastID, changes: this.changes });
-    });
-  });
+  const stmt = db.prepare(sql);
+  const result = stmt.run(...params);
+  return { id: Number(result.lastInsertRowid), changes: result.changes };
 }
 
 // Promise wrapper for get (Select single row)
 export async function dbGet(sql, params = []) {
   const db = await getDb();
-  return new Promise((resolve, reject) => {
-    db.get(sql, params, (err, row) => {
-      if (err) reject(err);
-      else resolve(row);
-    });
-  });
+  const stmt = db.prepare(sql);
+  return stmt.get(...params);
 }
 
 // Promise wrapper for all (Select multiple rows)
 export async function dbAll(sql, params = []) {
   const db = await getDb();
-  return new Promise((resolve, reject) => {
-    db.all(sql, params, (err, rows) => {
-      if (err) reject(err);
-      else resolve(rows);
-    });
-  });
+  const stmt = db.prepare(sql);
+  return stmt.all(...params);
 }
 
 // Initialize database tables
