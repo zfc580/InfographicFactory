@@ -379,7 +379,7 @@ function downloadImage(url) {
 }
 
 async function callYunwuImageApi({ apiKey, prompt, ratio, model }) {
-  const url = "https://www.yunwuai.cc/v1/images/generations";
+  const url = "https://api.yunwuai.cc/v1/images/generations";
   const headers = {
     "Authorization": `Bearer ${apiKey}`,
     "Content-Type": "application/json"
