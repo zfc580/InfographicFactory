@@ -12,7 +12,8 @@ import { GoogleGenAI } from "@google/genai";
 import { dimensionsForRatio, makeMockPng } from "./png.js";
 import { buildEducationPrompt } from "./promptBuilder.js";
 import { imageSizes, ratios, stylePacks } from "./styles.js";
-import { parseDocument, splitIntoModules } from "./documentParser.js";
+import { initDatabase, getUserById, getUserByName, createUser, deductUserQuota, logGeneration, getUserCustomItems, updateUserCustomItems } from "./db.js";
+import { hashPassword, comparePassword, generateAccessToken, authenticateToken } from "./auth.js";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -74,32 +75,15 @@ async function readJson(filePath) {
 }
 
 async function readConfig() {
-  try {
-    const config = await readJson(configPath);
-    if (config && config.model === "gpt-image2") {
-      config.model = "gpt-image-2";
-    }
-    return config;
-  } catch {
-    return { provider: "mock", apiKey: "" };
-  }
+  return {
+    provider: process.env.DEFAULT_PROVIDER || "yunwu",
+    apiKey: process.env.DEFAULT_API_KEY || "",
+    model: process.env.DEFAULT_MODEL || "gpt-image-2"
+  };
 }
 
 async function writeConfig(config) {
-  await ensureLocalDirs();
-  const safeConfig = {
-    provider: String(config.provider || "mock"),
-    apiKey: String(config.apiKey || "")
-  };
-  if (config.model !== undefined) {
-    let modelValue = String(config.model);
-    if (modelValue === "gpt-image2") {
-      modelValue = "gpt-image-2";
-    }
-    safeConfig.model = modelValue;
-  }
-  await fs.writeFile(configPath, JSON.stringify(safeConfig, null, 2), "utf8");
-  return safeConfig;
+  return readConfig();
 }
 
 async function readPoems() {
@@ -582,20 +566,98 @@ app.get("/api/config", async (_req, res) => {
   res.json({ 
     provider: config.provider, 
     hasApiKey: Boolean(config.apiKey), 
-    apiKey: config.apiKey, 
     model: config.model,
     defaultOutputDir: defaultOutputDir 
   });
 });
 
 app.post("/api/config", async (req, res) => {
-  const provider = String(req.body.provider || "mock");
-  if (!["mock", "gpt", "gemini", "leonardo", "yunwu"].includes(provider)) {
-    res.status(400).json({ error: "不支持的生图平台。" });
-    return;
+  res.json({ message: "配置已在服务端通过环境变量托管，不支持客户端在线修改。" });
+});
+
+// --- Authentication & SaaS Quota Routes ---
+
+app.post("/api/auth/register", async (req, res) => {
+  try {
+    const username = String(req.body.username || "").trim();
+    const password = String(req.body.password || "").trim();
+
+    if (!username || !password) {
+      return res.status(400).json({ error: "用户名和密码不能为空。" });
+    }
+    if (username.length < 3 || username.length > 20) {
+      return res.status(400).json({ error: "用户名长度限制为 3-20 位。" });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ error: "密码长度不能低于 6 位。" });
+    }
+
+    const existingUser = await getUserByName(username);
+    if (existingUser) {
+      return res.status(400).json({ error: "用户名已存在，请换一个。" });
+    }
+
+    const passwordHash = await hashPassword(password);
+    const initialQuota = parseInt(process.env.INIT_FREE_QUOTA || "10", 10);
+    
+    const result = await createUser(username, passwordHash, initialQuota);
+    const token = generateAccessToken(result.id, username);
+
+    res.json({
+      message: "注册成功并已自动登录",
+      token,
+      username,
+      quota: initialQuota
+    });
+  } catch (error) {
+    res.status(500).json({ error: `注册失败：${error.message}` });
   }
-  const config = await writeConfig({ provider, apiKey: req.body.apiKey, model: req.body.model });
-  res.json({ provider: config.provider, hasApiKey: Boolean(config.apiKey), model: config.model });
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  try {
+    const username = String(req.body.username || "").trim();
+    const password = String(req.body.password || "").trim();
+
+    if (!username || !password) {
+      return res.status(400).json({ error: "用户名和密码不能为空。" });
+    }
+
+    const user = await getUserByName(username);
+    if (!user) {
+      return res.status(401).json({ error: "用户名或密码错误。" });
+    }
+
+    const isMatch = await comparePassword(password, user.password_hash);
+    if (!isMatch) {
+      return res.status(401).json({ error: "用户名或密码错误。" });
+    }
+
+    const token = generateAccessToken(user.id, user.username);
+    res.json({
+      message: "登录成功",
+      token,
+      username: user.username,
+      quota: user.quota
+    });
+  } catch (error) {
+    res.status(500).json({ error: `登录失败：${error.message}` });
+  }
+});
+
+app.get("/api/auth/me", authenticateToken, async (req, res) => {
+  try {
+    const user = await getUserById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ error: "用户不存在。" });
+    }
+    res.json({
+      username: user.username,
+      quota: user.quota
+    });
+  } catch (error) {
+    res.status(500).json({ error: `获取用户信息失败：${error.message}` });
+  }
 });
 
 app.get("/api/last-prompts", async (_req, res) => {
@@ -643,7 +705,7 @@ app.get("/api/preview-image", async (req, res) => {
   }
 });
 
-app.post("/api/upload-document", upload.single("file"), async (req, res) => {
+app.post("/api/upload-document", authenticateToken, upload.single("file"), async (req, res) => {
   try {
     if (!req.file) {
       res.status(400).json({ error: "请上传一个文件。" });
@@ -669,7 +731,7 @@ app.post("/api/upload-document", upload.single("file"), async (req, res) => {
   }
 });
 
-app.post("/api/parse-text", async (req, res) => {
+app.post("/api/parse-text", authenticateToken, async (req, res) => {
   try {
     const text = String(req.body.text || "");
     if (!text.trim()) {
@@ -688,18 +750,26 @@ app.post("/api/parse-text", async (req, res) => {
   }
 });
 
-app.get("/api/custom-items", (_req, res) => {
-  res.json({ items: customItems });
+app.get("/api/custom-items", authenticateToken, async (req, res) => {
+  try {
+    const items = await getUserCustomItems(req.user.id);
+    res.json({ items });
+  } catch (error) {
+    res.status(500).json({ error: `拉取自定义条目失败：${error.message}` });
+  }
 });
 
-app.post("/api/custom-items", (req, res) => {
-  const items = Array.isArray(req.body.items) ? req.body.items : [];
-  customItems.length = 0;
-  customItems.push(...items);
-  res.json({ ok: true, count: customItems.length });
+app.post("/api/custom-items", authenticateToken, async (req, res) => {
+  try {
+    const items = Array.isArray(req.body.items) ? req.body.items : [];
+    await updateUserCustomItems(req.user.id, items);
+    res.json({ ok: true, count: items.length });
+  } catch (error) {
+    res.status(500).json({ error: `保存自定义条目失败：${error.message}` });
+  }
 });
 
-app.post("/api/generate", async (req, res) => {
+app.post("/api/generate", authenticateToken, async (req, res) => {
   try {
     const config = await readConfig();
     const contentPackId = String(req.body.contentPackId || "primary_poems_75");
@@ -716,14 +786,15 @@ app.post("/api/generate", async (req, res) => {
     let contentPack;
     let plans;
     if (contentPackId === "custom") {
+      const userItems = await getUserCustomItems(req.user.id);
       contentPack = {
         id: "custom",
         name: "自定义内容",
         description: "用户上传或输入的自定义内容",
         type: "custom",
         gradeBand: "custom",
-        itemCount: customItems.length,
-        items: customItems
+        itemCount: userItems.length,
+        items: userItems
       };
       plans = await readPlans();
     } else {
@@ -737,8 +808,8 @@ app.post("/api/generate", async (req, res) => {
       : plans.find((item) => item.id === planId && item.contentPackIds.includes(contentPack.id));
     const styleId = String(req.body.styleId || plan?.defaultStyleId || "");
 
-    if (!config.provider || config.provider !== "mock" && !config.apiKey) {
-      res.status(400).json({ error: "请先保存模型平台和 API Key。" });
+    if (!config.provider || (config.provider !== "mock" && !config.apiKey)) {
+      res.status(400).json({ error: "服务器生图平台或密钥未配置，请联系管理员。" });
       return;
     }
     if (itemIds.length === 0) {
@@ -777,50 +848,70 @@ app.post("/api/generate", async (req, res) => {
       return;
     }
 
+    // Quota validation
+    const totalImagesToGenerate = selectedItems.length * plan.pages.length;
+    const user = await getUserById(req.user.id);
+    if (user.quota < totalImagesToGenerate) {
+      res.status(403).json({ error: `额度不足。当前任务需要生成 ${totalImagesToGenerate} 张图片，您剩余额度为 ${user.quota}。` });
+      return;
+    }
+
     const outputs = [];
     const prompts = [];
     for (const item of selectedItems) {
       for (const page of plan.pages) {
-        const fileBaseName = makeFileBaseName({ item, plan, page, styleId: style.id, ratio, imageSize });
-        const prompt = await buildEducationPrompt({ contentPack, item, plan, page, style, ratio, imageSize });
-        const imageResult = await generateImage({ config, outputDir, fileBaseName, item, page, styleId: style.id, ratio, imageSize, prompt });
-        outputs.push({
-          contentPackId: contentPack.id,
-          itemId: item.id,
-          poemId: contentPack.type === "poem" ? item.id : undefined,
-          itemTitle: item.title,
-          planId: plan.id,
-          planName: plan.name,
-          pageId: page.id,
-          pageName: page.name,
-          fileName: imageResult.fileName,
-          outputPath: imageResult.outputPath,
-          previewUrl: makePreviewUrl(imageResult.outputPath),
-          model: imageResult.model,
-          mimeType: imageResult.mimeType,
-          mock: imageResult.mock,
-          imageSize
-        });
-        prompts.push({
-          contentPackId: contentPack.id,
-          itemId: item.id,
-          poemId: contentPack.type === "poem" ? item.id : undefined,
-          title: item.title,
-          planId: plan.id,
-          planName: plan.name,
-          pageId: page.id,
-          pageName: page.name,
-          styleId: style.id,
-          ratio,
-          imageSize,
-          prompt
-        });
+        try {
+          const fileBaseName = makeFileBaseName({ item, plan, page, styleId: style.id, ratio, imageSize });
+          const prompt = await buildEducationPrompt({ contentPack, item, plan, page, style, ratio, imageSize });
+          const imageResult = await generateImage({ config, outputDir, fileBaseName, item, page, styleId: style.id, ratio, imageSize, prompt });
+          
+          // Deduct quota
+          await deductUserQuota(req.user.id, 1);
+          await logGeneration(req.user.id, contentPack.id, item.title, plan.name, "success");
+
+          outputs.push({
+            contentPackId: contentPack.id,
+            itemId: item.id,
+            poemId: contentPack.type === "poem" ? item.id : undefined,
+            itemTitle: item.title,
+            planId: plan.id,
+            planName: plan.name,
+            pageId: page.id,
+            pageName: page.name,
+            fileName: imageResult.fileName,
+            outputPath: imageResult.outputPath,
+            previewUrl: makePreviewUrl(imageResult.outputPath),
+            model: imageResult.model,
+            mimeType: imageResult.mimeType,
+            mock: imageResult.mock,
+            imageSize
+          });
+          prompts.push({
+            contentPackId: contentPack.id,
+            itemId: item.id,
+            poemId: contentPack.type === "poem" ? item.id : undefined,
+            title: item.title,
+            planId: plan.id,
+            planName: plan.name,
+            pageId: page.id,
+            pageName: page.name,
+            styleId: style.id,
+            ratio,
+            imageSize,
+            prompt
+          });
+        } catch (err) {
+          console.error(`Error generating image for ${item.title}:`, err.message);
+          await logGeneration(req.user.id, contentPack.id, item.title, plan.name, "failed", err.message);
+          throw err;
+        }
       }
     }
 
     const generatedIndex = await readGeneratedIndex();
     await writeGeneratedIndex(markItemsGenerated(generatedIndex, contentPack.id, selectedItems.map((item) => item.id), plan.id));
 
+    const freshUser = await getUserById(req.user.id);
     const run = {
       createdAt: new Date().toISOString(),
       provider: config.provider,
@@ -836,7 +927,8 @@ app.post("/api/generate", async (req, res) => {
       ratio,
       imageSize,
       outputs,
-      prompts
+      prompts,
+      remainingQuota: freshUser.quota
     };
     await fs.writeFile(latestRunPath, JSON.stringify(run, null, 2), "utf8");
     res.json(run);
@@ -863,8 +955,17 @@ function openBrowser(url) {
   });
 }
 
-app.listen(port, () => {
-  const localUrl = `http://localhost:${port}`;
-  console.log(`Infographic Factory running at ${localUrl}`);
-  openBrowser(localUrl);
-});
+initDatabase()
+  .then(() => {
+    app.listen(port, () => {
+      const localUrl = `http://localhost:${port}`;
+      console.log(`Infographic Factory running at ${localUrl}`);
+      if (!process.env.PORT) {
+        openBrowser(localUrl);
+      }
+    });
+  })
+  .catch((err) => {
+    console.error("数据库初始化失败，服务器无法启动：", err.message);
+    process.exit(1);
+  });

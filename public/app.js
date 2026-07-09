@@ -94,8 +94,27 @@ const els = {
   customItemCount: document.querySelector("#customItemCount")
 };
 
-async function getJson(url, options) {
+async function getJson(url, options = {}) {
+  const token = localStorage.getItem("token");
+  if (token) {
+    if (!options.headers) {
+      options.headers = {};
+    }
+    options.headers["Authorization"] = `Bearer ${token}`;
+  }
   const response = await fetch(url, options);
+  
+  // If unauthorized, clear local session and prompt login
+  if (response.status === 401 || response.status === 403) {
+    localStorage.removeItem("token");
+    localStorage.removeItem("username");
+    localStorage.removeItem("quota");
+    updateAuthUI();
+    showAuthModal();
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || "请先登录账户");
+  }
+
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.error || "请求失败");
@@ -524,7 +543,7 @@ function setProgress(done, total, status) {
 
 function getMissingRequirements() {
   const missing = [];
-  const hasConfig = state.config.provider === "mock" || state.config.hasApiKey || Boolean(els.apiKeyInput.value.trim());
+  const hasConfig = state.config.provider === "mock" || state.config.hasApiKey;
   const isCustom = state.activeSourceTab === "custom";
   if (state.isGenerating) missing.push("当前正在生成，请等待完成");
   if (isCustom) {
@@ -537,7 +556,7 @@ function getMissingRequirements() {
     if (state.selectedItemIds.size === 0) missing.push("选择至少一条内容");
     if (!state.selectedPlanId) missing.push("选择生成方案");
   }
-  if (!hasConfig) missing.push("保存模型平台和 API Key");
+  if (!hasConfig) missing.push("后台生图服务未就绪");
   if (!state.selectedStyleId) missing.push("选择一个视觉风格");
   if (!state.selectedRatio) missing.push("选择一个图片比例");
   if (!state.selectedImageSize) missing.push("选择一个图片分辨率");
@@ -637,8 +656,14 @@ function setSelection(items) {
 }
 
 async function generate() {
+  if (!localStorage.getItem("token")) {
+    showAuthModal();
+    logMessage("请先登录账户再开始批量生成项目图片。");
+    showNotification("请先登录账户");
+    return;
+  }
   if (!canGenerate()) {
-    logMessage("请确认已选择内容包、生成方案、内容、风格、图片比例、分辨率、输出目录，并保存模型配置。");
+    logMessage("请确认已选择内容包、生成方案、内容、风格、图片比例、分辨率、输出目录。");
     return;
   }
 
@@ -672,6 +697,12 @@ async function generate() {
     state.generatedOutputs = result.outputs || [];
     renderPreview();
     await loadItems();
+    
+    if (result.remainingQuota !== undefined) {
+      localStorage.setItem("quota", result.remainingQuota);
+      updateAuthUI();
+    }
+    
     setProgress(result.total, result.total, "已完成");
     logMessage([
       `生成完成：${result.itemTotal} 条内容，共 ${result.total} 张图片`,
@@ -775,7 +806,16 @@ async function uploadFile(file) {
   try {
     const formData = new FormData();
     formData.append("file", file);
-    const response = await fetch("/api/upload-document", { method: "POST", body: formData });
+    const headers = {};
+    const token = localStorage.getItem("token");
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+    const response = await fetch("/api/upload-document", { 
+      method: "POST", 
+      body: formData,
+      headers: headers
+    });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "上传失败");
 
@@ -860,14 +900,231 @@ async function syncCustomItemsToServer() {
     source: mod
   }));
 
+  const headers = { "Content-Type": "application/json" };
+  const token = localStorage.getItem("token");
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
   await fetch("/api/custom-items", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: headers,
     body: JSON.stringify({ items })
   });
 }
 
+// --- Auth Subsystem ---
+
+function showAuthModal() {
+  const modal = document.getElementById("authModal");
+  if (modal) modal.hidden = false;
+  
+  const loginSec = document.getElementById("loginFormSection");
+  const regSec = document.getElementById("registerFormSection");
+  if (loginSec) loginSec.style.display = "block";
+  if (regSec) regSec.style.display = "none";
+  
+  const title = document.getElementById("authModalTitle");
+  if (title) title.textContent = "用户登录";
+  
+  const loginErr = document.getElementById("loginError");
+  const regErr = document.getElementById("registerError");
+  if (loginErr) loginErr.style.display = "none";
+  if (regErr) regErr.style.display = "none";
+}
+
+function hideAuthModal() {
+  const modal = document.getElementById("authModal");
+  if (modal) modal.hidden = true;
+}
+
+function updateAuthUI() {
+  const token = localStorage.getItem("token");
+  const username = localStorage.getItem("username");
+  const quota = localStorage.getItem("quota");
+
+  const loginBtn = document.getElementById("loginButton");
+  const userInfoDiv = document.getElementById("userInfo");
+  const loggedInUserSpan = document.getElementById("loggedInUser");
+  const userQuotaSpan = document.getElementById("userQuota");
+
+  if (token) {
+    if (loginBtn) loginBtn.style.display = "none";
+    if (userInfoDiv) userInfoDiv.style.display = "inline-flex";
+    if (loggedInUserSpan) loggedInUserSpan.textContent = username;
+    if (userQuotaSpan) userQuotaSpan.textContent = `额度: ${quota ?? "--"} 次`;
+  } else {
+    if (loginBtn) loginBtn.style.display = "inline-flex";
+    if (userInfoDiv) userInfoDiv.style.display = "none";
+  }
+  updateGenerateButtons();
+}
+
+async function refreshUserProfile() {
+  const token = localStorage.getItem("token");
+  if (!token) return;
+  try {
+    const data = await getJson("/api/auth/me");
+    localStorage.setItem("quota", data.quota);
+    updateAuthUI();
+  } catch (error) {
+    console.error("Failed to refresh user profile:", error.message);
+  }
+}
+
+function setupAuthEvents() {
+  const loginBtn = document.getElementById("loginButton");
+  if (loginBtn) {
+    loginBtn.addEventListener("click", showAuthModal);
+  }
+
+  const closeAuthBtn = document.getElementById("closeAuthButton");
+  if (closeAuthBtn) {
+    closeAuthBtn.addEventListener("click", hideAuthModal);
+  }
+
+  const logoutBtn = document.getElementById("logoutButton");
+  if (logoutBtn) {
+    logoutBtn.addEventListener("click", () => {
+      localStorage.removeItem("token");
+      localStorage.removeItem("username");
+      localStorage.removeItem("quota");
+      updateAuthUI();
+      // Reset custom list state
+      state.customModules = [];
+      renderCustomModules();
+      showNotification("已安全退出登录");
+    });
+  }
+
+  const switchRegisterLink = document.getElementById("switchToRegister");
+  if (switchRegisterLink) {
+    switchRegisterLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      document.getElementById("loginFormSection").style.display = "none";
+      document.getElementById("registerFormSection").style.display = "block";
+      document.getElementById("authModalTitle").textContent = "注册账号";
+      document.getElementById("registerError").style.display = "none";
+    });
+  }
+
+  const switchLoginLink = document.getElementById("switchToLogin");
+  if (switchLoginLink) {
+    switchLoginLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      document.getElementById("loginFormSection").style.display = "block";
+      document.getElementById("registerFormSection").style.display = "none";
+      document.getElementById("authModalTitle").textContent = "用户登录";
+      document.getElementById("loginError").style.display = "none";
+    });
+  }
+
+  // Login handler
+  const submitLoginBtn = document.getElementById("submitLoginButton");
+  if (submitLoginBtn) {
+    submitLoginBtn.addEventListener("click", async () => {
+      const u = document.getElementById("loginUsername").value.trim();
+      const p = document.getElementById("loginPassword").value.trim();
+      const errDiv = document.getElementById("loginError");
+
+      if (!u || !p) {
+        errDiv.textContent = "用户名和密码不能为空";
+        errDiv.style.display = "block";
+        return;
+      }
+
+      try {
+        const res = await getJson("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: u, password: p })
+        });
+        localStorage.setItem("token", res.token);
+        localStorage.setItem("username", res.username);
+        localStorage.setItem("quota", res.quota);
+        updateAuthUI();
+        hideAuthModal();
+        showNotification("登录成功！");
+        document.getElementById("loginUsername").value = "";
+        document.getElementById("loginPassword").value = "";
+        
+        // Reload settings and configurations
+        const catalogData = await getJson("/api/content-packs");
+        state.contentPacks = catalogData.contentPacks || [];
+        renderContentPackSelect();
+      } catch (err) {
+        errDiv.textContent = err.message || "登录失败";
+        errDiv.style.display = "block";
+      }
+    });
+  }
+
+  // Register handler
+  const submitRegisterBtn = document.getElementById("submitRegisterButton");
+  if (submitRegisterBtn) {
+    submitRegisterBtn.addEventListener("click", async () => {
+      const u = document.getElementById("registerUsername").value.trim();
+      const p = document.getElementById("registerPassword").value.trim();
+      const pc = document.getElementById("registerPasswordConfirm").value.trim();
+      const errDiv = document.getElementById("registerError");
+
+      if (!u || !p) {
+        errDiv.textContent = "用户名和密码不能为空";
+        errDiv.style.display = "block";
+        return;
+      }
+      if (p !== pc) {
+        errDiv.textContent = "两次输入的密码不一致";
+        errDiv.style.display = "block";
+        return;
+      }
+
+      try {
+        const res = await getJson("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: u, password: p })
+        });
+        localStorage.setItem("token", res.token);
+        localStorage.setItem("username", res.username);
+        localStorage.setItem("quota", res.quota);
+        updateAuthUI();
+        hideAuthModal();
+        showNotification("注册成功！已为您赠送免费额度。");
+        document.getElementById("registerUsername").value = "";
+        document.getElementById("registerPassword").value = "";
+        document.getElementById("registerPasswordConfirm").value = "";
+      } catch (err) {
+        errDiv.textContent = err.message || "注册失败";
+        errDiv.style.display = "block";
+      }
+    });
+  }
+}
+
+function showNotification(msg) {
+  const box = document.createElement("div");
+  box.style.position = "fixed";
+  box.style.bottom = "20px";
+  box.style.right = "20px";
+  box.style.background = "#1e293b";
+  box.style.color = "#ffffff";
+  box.style.padding = "10px 20px";
+  box.style.borderRadius = "6px";
+  box.style.boxShadow = "0 10px 15px -3px rgba(0, 0, 0, 0.1)";
+  box.style.zIndex = "9999";
+  box.style.fontSize = "13px";
+  box.style.fontWeight = "700";
+  box.textContent = msg;
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 3000);
+}
+
 async function init() {
+  setupAuthEvents();
+  updateAuthUI();
+  refreshUserProfile().catch(() => {});
+
   const [catalogData, configData] = await Promise.all([
     getJson("/api/content-packs"),
     getJson("/api/config")
