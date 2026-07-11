@@ -14,6 +14,7 @@ import { buildEducationPrompt } from "./promptBuilder.js";
 import { imageSizes, ratios, stylePacks } from "./styles.js";
 import { initDatabase, getUserById, getUserByName, createUser, deductUserQuota, logGeneration, getUserCustomItems, updateUserCustomItems } from "./db.js";
 import { hashPassword, comparePassword, generateAccessToken, authenticateToken } from "./auth.js";
+import { parseDocument, splitIntoModules } from "./documentParser.js";
 
 const upload = multer({
   storage: multer.memoryStorage(),

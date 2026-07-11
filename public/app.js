@@ -872,9 +872,15 @@ async function parseTextInput() {
   els.parseTextButton.textContent = "解析中...";
 
   try {
+    const headers = { "Content-Type": "application/json" };
+    const token = localStorage.getItem("token");
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+
     const response = await fetch("/api/parse-text", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: headers,
       body: JSON.stringify({ text })
     });
     const data = await response.json();
