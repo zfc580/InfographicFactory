@@ -374,6 +374,50 @@ function callPostApi(url, headers, body) {
   });
 }
 
+function callGetApi(url, headers) {
+  console.log(`[callGetApi] Initializing GET request to ${url}...`);
+  return new Promise((resolve, reject) => {
+    const urlObj = new URL(url);
+    const options = {
+      method: "GET",
+      hostname: urlObj.hostname,
+      path: urlObj.pathname + urlObj.search,
+      headers: headers
+    };
+
+    const req = https.request(options, (res) => {
+      console.log(`[callGetApi] Response headers received. Status code: ${res.statusCode}`);
+      let chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("end", () => {
+        const resBody = Buffer.concat(chunks).toString("utf8");
+        console.log(`[callGetApi] Response body fully read. Length: ${resBody.length} bytes.`);
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          try {
+            resolve(JSON.parse(resBody));
+          } catch (e) {
+            reject(new Error(`解析响应 JSON 失败：${e.message}，响应内容：${resBody.slice(0, 500)}`));
+          }
+        } else {
+          reject(new Error(`接口响应状态错误 (${res.statusCode})：${resBody.slice(0, 500)}`));
+        }
+      });
+    });
+
+    req.setTimeout(15000, () => {
+      console.error(`[callGetApi] GET request to ${url} timed out after 15s.`);
+      req.destroy();
+      reject(new Error("连接大模型状态接口超时，请检查网络状态。"));
+    });
+
+    req.on("error", (err) => {
+      console.error(`[callGetApi] GET request failed: ${err.message}`);
+      reject(err);
+    });
+    req.end();
+  });
+}
+
 function downloadImage(url) {
   console.log(`[downloadImage] Starting HTTP GET request to: ${url}`);
   return new Promise((resolve, reject) => {
@@ -403,6 +447,74 @@ function downloadImage(url) {
       reject(err);
     });
   });
+}
+
+async function callEvolinkImageApi({ apiKey, prompt, ratio, model }) {
+  const url = "https://api.evolink.ai/v1/images/generations";
+  console.log(`[EvoLink API] Sending task creation to ${url} using model: ${model || "z-image-turbo"}`);
+
+  const headers = {
+    "Authorization": `Bearer ${apiKey}`,
+    "Content-Type": "application/json"
+  };
+  const size = ratio || "1:1";
+  const body = {
+    model: model || "z-image-turbo",
+    prompt: prompt,
+    size: size
+  };
+
+  const createRes = await callPostApi(url, headers, body);
+  const taskId = createRes?.id;
+  if (!taskId) {
+    throw new Error(`创建 EvoLink 任务失败，响应未包含 id。完整响应：${JSON.stringify(createRes)}`);
+  }
+
+  console.log(`[EvoLink API] Task created. Task ID: ${taskId}. Starting status polling...`);
+
+  const maxRetries = 40;
+  const pollIntervalMs = 1500;
+  const statusUrl = `https://api.evolink.ai/v1/tasks/${taskId}`;
+  const statusHeaders = {
+    "Authorization": `Bearer ${apiKey}`
+  };
+
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    if (attempt > 1) {
+      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+    }
+
+    console.log(`[EvoLink API] Polling status (Attempt ${attempt}/${maxRetries})...`);
+    const statusRes = await callGetApi(statusUrl, statusHeaders);
+    const status = statusRes?.status;
+    const progress = statusRes?.progress ?? 0;
+
+    console.log(`[EvoLink API] Task ID: ${taskId}, Status: ${status}, Progress: ${progress}%`);
+
+    if (status === "completed") {
+      const imageUrl = statusRes?.results?.[0];
+      if (!imageUrl) {
+        throw new Error(`EvoLink 任务已完成，但未包含结果图片 URL。完整响应：${JSON.stringify(statusRes)}`);
+      }
+
+      console.log(`[EvoLink API] Task completed! Downloading image: ${imageUrl}`);
+      const buffer = await downloadImage(imageUrl);
+      return {
+        model: model || "z-image-turbo",
+        mimeType: "image/png",
+        buffer: buffer
+      };
+    }
+
+    if (status === "failed") {
+      const errorDetail = statusRes?.error;
+      const errMsg = errorDetail?.message || "未知原因";
+      const errCode = errorDetail?.code || "unknown_error";
+      throw new Error(`EvoLink 任务生成失败 (${errCode}): ${errMsg}`);
+    }
+  }
+
+  throw new Error(`EvoLink 任务生成超时，已重试 ${maxRetries} 次。`);
 }
 
 async function callYunwuImageApi({ apiKey, prompt, ratio, model }) {
@@ -516,6 +628,14 @@ async function generateImage({ config, outputDir, fileBaseName, item, page, styl
 
   if (config.provider === "yunwu") {
     const result = await callYunwuImageApi({ apiKey: config.apiKey, prompt, ratio, model: config.model });
+    const fileName = `${fileBaseName}.png`;
+    const outputPath = path.join(outputDir, fileName);
+    await fs.writeFile(outputPath, result.buffer);
+    return { fileName, outputPath, model: result.model, mimeType: result.mimeType, mock: false };
+  }
+
+  if (config.provider === "evolink" || config.provider === "z-image-turbo") {
+    const result = await callEvolinkImageApi({ apiKey: config.apiKey, prompt, ratio, model: config.model });
     const fileName = `${fileBaseName}.png`;
     const outputPath = path.join(outputDir, fileName);
     await fs.writeFile(outputPath, result.buffer);
@@ -819,6 +939,7 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
     const outputDir = (rawOutputDir === "default_saas_output" || !rawOutputDir)
       ? defaultOutputDir
       : rawOutputDir;
+    const reqModel = String(req.body.model || "").trim();
 
     let contentPack;
     let plans;
@@ -900,7 +1021,11 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
         try {
           const fileBaseName = makeFileBaseName({ item, plan, page, styleId: style.id, ratio, imageSize });
           const prompt = await buildEducationPrompt({ contentPack, item, plan, page, style, ratio, imageSize });
-          const imageResult = await generateImage({ config, outputDir, fileBaseName, item, page, styleId: style.id, ratio, imageSize, prompt });
+          const activeConfig = {
+            ...config,
+            model: reqModel || config.model
+          };
+          const imageResult = await generateImage({ config: activeConfig, outputDir, fileBaseName, item, page, styleId: style.id, ratio, imageSize, prompt });
           
           // Deduct quota
           await deductUserQuota(req.user.id, 1);

@@ -32,7 +32,9 @@ const state = {
   isGenerating: false,
   activeSourceTab: "preset",
   customModules: [],
-  selectedCustomModuleIds: new Set()
+  selectedCustomModuleIds: new Set(),
+  models: [],
+  selectedModel: ""
 };
 
 const els = {
@@ -74,6 +76,8 @@ const els = {
   styleGrid: document.querySelector("#styleGrid"),
   ratioGroup: document.querySelector("#ratioGroup"),
   imageSizeGroup: document.querySelector("#imageSizeGroup"),
+  modelSection: document.querySelector("#modelSection"),
+  modelGroup: document.querySelector("#modelGroup"),
   outputDirInput: document.querySelector("#outputDirInput"),
   progressBar: document.querySelector("#progressBar"),
   progressText: document.querySelector("#progressText"),
@@ -470,6 +474,26 @@ function renderImageSizes() {
   }
 }
 
+function renderModels() {
+  if (!els.modelGroup) return;
+  els.modelGroup.innerHTML = "";
+  for (const model of state.models) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `resolution-button ${model.value === state.selectedModel ? "active" : ""}`;
+    button.innerHTML = `${escapeHtml(model.label)}<span>${escapeHtml(model.description)}</span>`;
+    button.setAttribute("role", "radio");
+    button.setAttribute("aria-checked", String(model.value === state.selectedModel));
+    button.addEventListener("click", () => {
+      state.selectedModel = model.value;
+      renderModels();
+      updateRunSummary();
+      updateGenerateButtons();
+    });
+    els.modelGroup.append(button);
+  }
+}
+
 function renderPreview() {
   els.previewGrid.innerHTML = "";
   els.previewStatus.textContent = state.generatedOutputs.length > 0 ? `${state.generatedOutputs.length} 张图片` : "等待生成";
@@ -691,7 +715,8 @@ async function generate() {
         styleId: state.selectedStyleId,
         ratio: state.selectedRatio,
         imageSize: state.selectedImageSize,
-        outputDir: els.outputDirInput.value.trim()
+        outputDir: els.outputDirInput.value.trim(),
+        model: state.selectedModel
       })
     });
     state.generatedOutputs = result.outputs || [];
@@ -1143,6 +1168,19 @@ async function init() {
   state.selectedStyleId = firstPlan?.defaultStyleId || state.styles[0]?.id || "";
 
   els.outputDirInput.value = "default_saas_output";
+
+  if (state.config.provider === "evolink" || state.config.provider === "z-image-turbo") {
+    if (els.modelSection) els.modelSection.style.display = "block";
+    state.models = [
+      { value: "z-image-turbo", label: "Z Image Turbo", description: "极速生成 · 高清画质 ($0.0039/张)" },
+      { value: "gpt-image-2", label: "GPT Image 2", description: "复杂语义 · 顶级拟真 ($0.04/张)" }
+    ];
+    state.selectedModel = state.config.model || "z-image-turbo";
+    renderModels();
+  } else {
+    if (els.modelSection) els.modelSection.style.display = "none";
+    state.selectedModel = "";
+  }
 
   renderContentPackSelect();
   renderPlans();
