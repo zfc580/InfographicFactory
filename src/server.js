@@ -472,8 +472,8 @@ async function callEvolinkImageApi({ apiKey, prompt, ratio, model }) {
 
   console.log(`[EvoLink API] Task created. Task ID: ${taskId}. Starting status polling...`);
 
-  const maxRetries = 40;
-  const pollIntervalMs = 1500;
+  const maxRetries = 80;
+  const pollIntervalMs = 3000;
   const statusUrl = `https://api.evolink.ai/v1/tasks/${taskId}`;
   const statusHeaders = {
     "Authorization": `Bearer ${apiKey}`
