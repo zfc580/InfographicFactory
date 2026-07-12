@@ -1126,28 +1126,28 @@ app.get("/api/admin/invitation-codes", async (req, res) => {
               <p style="margin: 5px 0 0; color: #64748b; font-size: 13px;">个体工商户注册码分发与追踪系统</p>
             </div>
             <div class="stats">
-              <div class="stat-card unused">未使用：\${unusedCodes.length} 个</div>
-              <div class="stat-card used">已使用：\${usedCodes.length} 个</div>
+              <div class="stat-card unused">未使用：${unusedCodes.length} 个</div>
+              <div class="stat-card used">已使用：${usedCodes.length} 个</div>
             </div>
           </header>
 
           <div class="section-title">
             <span>🟢 未使用验证码（点击右侧可直接复制）</span>
-            <span class="badge">\${unusedCodes.length}</span>
+            <span class="badge">${unusedCodes.length}</span>
           </div>
           
           <div class="code-grid">
-            \${unusedCodes.map(c => \`
+            ${unusedCodes.map(c => `
               <div class="code-card">
-                <span class="code-text">\${c.code}</span>
-                <button class="copy-btn" onclick="copyToClipboard('\${c.code}', this)">复制</button>
+                <span class="code-text">${c.code}</span>
+                <button class="copy-btn" onclick="copyToClipboard('${c.code}', this)">复制</button>
               </div>
-            \`).join('')}
+            `).join('')}
           </div>
 
           <div class="section-title">
             <span>⚪ 已使用验证码追踪记录</span>
-            <span class="badge">\${usedCodes.length}</span>
+            <span class="badge">${usedCodes.length}</span>
           </div>
 
           <table>
@@ -1159,13 +1159,13 @@ app.get("/api/admin/invitation-codes", async (req, res) => {
               </tr>
             </thead>
             <tbody>
-              \${usedCodes.length === 0 ? '<tr><td colspan="3" style="text-align: center; color: #64748b;">暂无已使用记录</td></tr>' : usedCodes.map(c => \`
+              ${usedCodes.length === 0 ? '<tr><td colspan="3" style="text-align: center; color: #64748b;">暂无已使用记录</td></tr>' : usedCodes.map(c => `
                 <tr>
-                  <td style="font-family: monospace; font-weight: bold;">\${c.code}</td>
-                  <td><span style="background: #eff6ff; color: #1d4ed8; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">\${c.username}</span></td>
-                  <td style="color: #64748b; font-size: 13px;">\${new Date(c.usedAt).toLocaleString()}</td>
+                  <td style="font-family: monospace; font-weight: bold;">${c.code}</td>
+                  <td><span style="background: #eff6ff; color: #1d4ed8; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">${c.username}</span></td>
+                  <td style="color: #64748b; font-size: 13px;">${new Date(c.usedAt).toLocaleString()}</td>
                 </tr>
-              \`).join('')}
+              `).join('')}
             </tbody>
           </table>
         </div>
