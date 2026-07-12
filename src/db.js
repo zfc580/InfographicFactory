@@ -55,11 +55,20 @@ export async function initDatabase() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       username TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
-      quota INTEGER NOT NULL DEFAULT 0,
+      points INTEGER NOT NULL DEFAULT 0,
       custom_items TEXT DEFAULT '[]',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `);
+
+  // Migrate quota column to points if old database exists
+  try {
+    await dbRun("ALTER TABLE users RENAME COLUMN quota TO points");
+  } catch (e) {
+    try {
+      await dbRun("ALTER TABLE users ADD COLUMN points INTEGER NOT NULL DEFAULT 0");
+    } catch (e2) { /* ignore if already points */ }
+  }
 
   // Create generation logs table
   await dbRun(`
@@ -72,6 +81,22 @@ export async function initDatabase() {
       status TEXT NOT NULL,
       error_message TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    )
+  `);
+
+  // Create orders table
+  await dbRun(`
+    CREATE TABLE IF NOT EXISTS orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      order_no TEXT UNIQUE NOT NULL,
+      amount REAL NOT NULL,
+      points INTEGER NOT NULL,
+      payment_method TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      paid_at DATETIME,
       FOREIGN KEY (user_id) REFERENCES users(id)
     )
   `);
@@ -138,18 +163,18 @@ export async function initDatabase() {
 
 // Helper: Query user by username
 export async function getUserByName(username) {
-  return dbGet("SELECT * FROM users WHERE LOWER(username) = LOWER(?)", [username]);
+  return dbGet("SELECT id, username, password_hash, points, points as quota, created_at FROM users WHERE LOWER(username) = LOWER(?)", [username]);
 }
 
 // Helper: Query user by ID
 export async function getUserById(id) {
-  return dbGet("SELECT id, username, quota, created_at FROM users WHERE id = ?", [id]);
+  return dbGet("SELECT id, username, points, points as quota, created_at FROM users WHERE id = ?", [id]);
 }
 
 // Helper: Create a new user
 export async function createUser(username, passwordHash, initialQuota = 10) {
   return dbRun(
-    "INSERT INTO users (username, password_hash, quota) VALUES (?, ?, ?)",
+    "INSERT INTO users (username, password_hash, points) VALUES (?, ?, ?)",
     [username, passwordHash, initialQuota]
   );
 }
@@ -157,7 +182,7 @@ export async function createUser(username, passwordHash, initialQuota = 10) {
 // Helper: Deduct quota
 export async function deductUserQuota(userId, amount) {
   return dbRun(
-    "UPDATE users SET quota = MAX(0, quota - ?) WHERE id = ?",
+    "UPDATE users SET points = MAX(0, points - ?) WHERE id = ?",
     [amount, userId]
   );
 }
@@ -216,4 +241,41 @@ export async function getUnusedCode(code) {
 // Helper: Mark invitation code as used
 export async function useCode(code, userId) {
   return dbRun("UPDATE invitation_codes SET is_used = 1, used_by = ?, used_at = CURRENT_TIMESTAMP WHERE code = ?", [userId, code]);
+}
+
+// Helper: Create a new payment order
+export async function createPaymentOrder({ userId, orderNo, amount, points, paymentMethod }) {
+  return dbRun(
+    "INSERT INTO orders (user_id, order_no, amount, points, payment_method, status) VALUES (?, ?, ?, ?, ?, 'pending')",
+    [userId, orderNo, amount, points, paymentMethod]
+  );
+}
+
+// Helper: Query order by order number
+export async function getOrderByNo(orderNo) {
+  return dbGet("SELECT * FROM orders WHERE order_no = ?", [orderNo]);
+}
+
+// Helper: Fulfill an order (update status and add points to user)
+export async function fulfillOrder(orderNo) {
+  const order = await getOrderByNo(orderNo);
+  if (!order || order.status !== 'pending') {
+    return { changes: 0 };
+  }
+
+  // Update order status to paid
+  const updateRes = await dbRun(
+    "UPDATE orders SET status = 'paid', paid_at = CURRENT_TIMESTAMP WHERE order_no = ? AND status = 'pending'",
+    [orderNo]
+  );
+
+  if (updateRes.changes > 0) {
+    // Add points to user
+    await dbRun(
+      "UPDATE users SET points = points + ? WHERE id = ?",
+      [order.points, order.user_id]
+    );
+  }
+
+  return updateRes;
 }

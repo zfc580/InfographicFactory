@@ -219,6 +219,55 @@ async function run() {
     }
     console.log("-> PASSED: History fetched correctly with metadata!");
 
+    // 10. Test Payment Order Creation
+    console.log("\n--- Test Case 8: Create payment order ---");
+    const payOrderRes = await request(
+      `${serverUrl}/api/payment/create-order`,
+      "POST",
+      { "Authorization": `Bearer ${testToken}` },
+      JSON.stringify({
+        amount: 29.9,
+        points: 350,
+        paymentMethod: "alipay"
+      })
+    );
+    console.log("Status Code:", payOrderRes.statusCode);
+    console.log("Response Body:", payOrderRes.body);
+    if (payOrderRes.statusCode !== 200 || !payOrderRes.body.orderNo || !payOrderRes.body.payUrl) {
+      throw new Error("Failed to create payment order");
+    }
+    const orderNo = payOrderRes.body.orderNo;
+    console.log("-> PASSED: Payment order created successfully.");
+
+    // 11. Test Payment Notification Callback
+    console.log("\n--- Test Case 9: Handle payment notification callback ---");
+    const notifyRes = await request(
+      `${serverUrl}/api/payment/notify`,
+      "POST",
+      {},
+      JSON.stringify({ orderNo })
+    );
+    console.log("Status Code:", notifyRes.statusCode);
+    console.log("Response Body:", notifyRes.body);
+    if (notifyRes.statusCode !== 200 || !notifyRes.body.ok) {
+      throw new Error("Payment notification processing failed");
+    }
+    console.log("-> PASSED: Payment notification callback processed successfully.");
+
+    // 12. Verify Points credited to user
+    console.log("\n--- Test Case 10: Verify points credited to user profile ---");
+    const meRes2 = await request(
+      `${serverUrl}/api/auth/me`,
+      "GET",
+      { "Authorization": `Bearer ${testToken}` }
+    );
+    console.log("Status Code:", meRes2.statusCode);
+    console.log("Updated Points (reported as quota):", meRes2.body.quota);
+    if (meRes2.body.quota !== 350) {
+      throw new Error(`Expected points to be 350, but got ${meRes2.body.quota}`);
+    }
+    console.log("-> PASSED: Points successfully credited and verified.");
+
     console.log("\n=== ALL TEST CASES PASSED SUCCESSFULLY ===");
 
   } catch (error) {
