@@ -95,7 +95,16 @@ const els = {
   parseTextButton: document.querySelector("#parseTextButton"),
   customWarnings: document.querySelector("#customWarnings"),
   customModuleList: document.querySelector("#customModuleList"),
-  customItemCount: document.querySelector("#customItemCount")
+  customItemCount: document.querySelector("#customItemCount"),
+  historyButton: document.querySelector("#historyButton"),
+  historyModal: document.querySelector("#historyModal"),
+  closeHistoryButton: document.querySelector("#closeHistoryButton"),
+  historyGrid: document.querySelector("#historyGrid"),
+  lightboxModal: document.querySelector("#lightboxModal"),
+  closeLightboxButton: document.querySelector("#closeLightboxButton"),
+  lightboxImage: document.querySelector("#lightboxImage"),
+  lightboxCaption: document.querySelector("#lightboxCaption"),
+  lightboxDownloadLink: document.querySelector("#lightboxDownloadLink")
 };
 
 async function getJson(url, options = {}) {
@@ -494,6 +503,110 @@ function renderModels() {
   }
 }
 
+function showImagePreview(url, title) {
+  if (!els.lightboxModal) return;
+  els.lightboxImage.src = url;
+  els.lightboxCaption.textContent = title || "图片预览";
+  els.lightboxDownloadLink.href = url;
+  els.lightboxDownloadLink.setAttribute("download", title ? `${title}.png` : "infographic.png");
+  els.lightboxModal.hidden = false;
+}
+
+function closeImagePreview() {
+  if (els.lightboxModal) els.lightboxModal.hidden = true;
+}
+
+async function openHistory() {
+  if (!els.historyModal) return;
+  els.historyGrid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 20px; color: var(--text-muted); font-weight: 800; font-size: 13px;">正在加载历史记录...</div>';
+  els.historyModal.hidden = false;
+
+  try {
+    const data = await getJson("/api/history");
+    const list = data.history || [];
+    els.historyGrid.innerHTML = "";
+
+    if (list.length === 0) {
+      els.historyGrid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted); font-weight: 800; font-size: 13px;">暂无任何成功生图记录。</div>';
+      return;
+    }
+
+    for (const item of list) {
+      const card = document.createElement("div");
+      card.className = "preview-card";
+      
+      const img = document.createElement("img");
+      img.src = item.previewUrl;
+      img.alt = item.itemTitle || item.fileName;
+      img.style.cursor = "pointer";
+      
+      // Click card image to trigger Lightbox preview
+      img.addEventListener("click", (e) => {
+        e.stopPropagation();
+        showImagePreview(item.previewUrl, item.itemTitle || item.fileName);
+      });
+
+      const titleSpan = document.createElement("span");
+      titleSpan.textContent = item.itemTitle || item.fileName;
+      titleSpan.style.fontWeight = "800";
+      titleSpan.style.marginTop = "4px";
+
+      const detailDiv = document.createElement("div");
+      detailDiv.className = "history-card-details";
+      detailDiv.style.fontSize = "11px";
+      detailDiv.style.color = "var(--text-muted)";
+      detailDiv.style.marginTop = "2px";
+      detailDiv.style.lineHeight = "1.35";
+      detailDiv.innerHTML = `
+        方案: ${escapeHtml(item.planName)}<br/>
+        风格: ${escapeHtml(item.styleName)} (${escapeHtml(item.ratio)})<br/>
+        时间: ${escapeHtml(new Date(item.createdAt).toLocaleString())}
+      `;
+
+      const actionDiv = document.createElement("div");
+      actionDiv.style.display = "flex";
+      actionDiv.style.gap = "6px";
+      actionDiv.style.marginTop = "6px";
+
+      const previewBtn = document.createElement("button");
+      previewBtn.type = "button";
+      previewBtn.className = "secondary-button compact";
+      previewBtn.style.flex = "1";
+      previewBtn.style.minHeight = "28px";
+      previewBtn.style.fontSize = "11px";
+      previewBtn.textContent = "预览";
+      previewBtn.addEventListener("click", () => {
+        showImagePreview(item.previewUrl, item.itemTitle || item.fileName);
+      });
+
+      const downloadBtn = document.createElement("a");
+      downloadBtn.href = item.previewUrl;
+      downloadBtn.download = item.fileName;
+      downloadBtn.className = "primary-button compact";
+      downloadBtn.style.flex = "1";
+      downloadBtn.style.minHeight = "28px";
+      downloadBtn.style.fontSize = "11px";
+      downloadBtn.style.textDecoration = "none";
+      downloadBtn.style.display = "inline-flex";
+      downloadBtn.style.alignItems = "center";
+      downloadBtn.style.justifyContent = "center";
+      downloadBtn.textContent = "下载";
+
+      actionDiv.appendChild(previewBtn);
+      actionDiv.appendChild(downloadBtn);
+
+      card.appendChild(img);
+      card.appendChild(titleSpan);
+      card.appendChild(detailDiv);
+      card.appendChild(actionDiv);
+
+      els.historyGrid.appendChild(card);
+    }
+  } catch (e) {
+    els.historyGrid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 20px; color: #ef4444; font-weight: 800; font-size: 13px;">加载历史失败：${escapeHtml(e.message)}</div>`;
+  }
+}
+
 function renderPreview() {
   els.previewGrid.innerHTML = "";
   els.previewStatus.textContent = state.generatedOutputs.length > 0 ? `${state.generatedOutputs.length} 张图片` : "等待生成";
@@ -507,15 +620,16 @@ function renderPreview() {
   }
 
   for (const output of state.generatedOutputs) {
-    const card = document.createElement("a");
+    const card = document.createElement("div");
     card.className = "preview-card";
-    card.href = output.previewUrl;
-    card.target = "_blank";
-    card.rel = "noreferrer";
+    card.style.cursor = "pointer";
     card.innerHTML = `
       <img src="${output.previewUrl}" alt="${escapeHtml(output.fileName)}" />
       <span>${escapeHtml(output.itemTitle || output.fileName)} · ${escapeHtml(output.pageName || "")}</span>
     `;
+    card.addEventListener("click", () => {
+      showImagePreview(output.previewUrl, output.itemTitle || output.fileName);
+    });
     els.previewGrid.append(card);
   }
 }
@@ -1000,6 +1114,12 @@ async function refreshUserProfile() {
     updateAuthUI();
   } catch (error) {
     console.error("Failed to refresh user profile:", error.message);
+    if (error.message.includes("401") || error.message.includes("404") || error.message.includes("token") || error.message.includes("用户不存在")) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("username");
+      localStorage.removeItem("quota");
+      updateAuthUI();
+    }
   }
 }
 
@@ -1110,11 +1230,14 @@ function setupAuthEvents() {
         return;
       }
 
+      const codeInput = document.getElementById("registerCode");
+      const registrationCode = codeInput ? codeInput.value.trim() : "";
+
       try {
         const res = await getJson("/api/auth/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: u, password: p })
+          body: JSON.stringify({ username: u, password: p, registrationCode })
         });
         localStorage.setItem("token", res.token);
         localStorage.setItem("username", res.username);
@@ -1125,9 +1248,33 @@ function setupAuthEvents() {
         document.getElementById("registerUsername").value = "";
         document.getElementById("registerPassword").value = "";
         document.getElementById("registerPasswordConfirm").value = "";
+        if (codeInput) codeInput.value = "";
       } catch (err) {
         errDiv.textContent = err.message || "注册失败";
         errDiv.style.display = "block";
+      }
+    });
+  }
+
+  // History Modal handlers
+  if (els.historyButton) {
+    els.historyButton.addEventListener("click", openHistory);
+  }
+  if (els.closeHistoryButton) {
+    els.closeHistoryButton.addEventListener("click", () => {
+      els.historyModal.hidden = true;
+    });
+  }
+
+  // Lightbox Modal handlers
+  if (els.closeLightboxButton) {
+    els.closeLightboxButton.addEventListener("click", closeImagePreview);
+  }
+  if (els.lightboxModal) {
+    els.lightboxModal.addEventListener("click", (e) => {
+      // Close lightbox when clicking the backdrop, but not the container itself
+      if (e.target === els.lightboxModal) {
+        closeImagePreview();
       }
     });
   }

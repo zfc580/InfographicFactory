@@ -35,6 +35,7 @@
             <div id="userInfo" style="display: none; align-items: center; gap: 10px;">
               <span class="user-name-span" id="loggedInUser" style="font-weight: 700; color: var(--text);">加载中</span>
               <span class="user-quota-pill" id="userQuota" style="background: var(--pastel-green); padding: 4px 10px; border-radius: 99px; font-weight: 800; font-size: 11px; color: #047857;">额度: --</span>
+              <button id="historyButton" class="secondary-button compact" type="button" style="min-height: 28px; padding: 0 10px; font-size: 11px; margin-right: 4px; background: var(--pastel-blue); border-color: var(--border);">历史记录</button>
               <button id="logoutButton" class="ghost-button compact" type="button" style="min-height: 28px; padding: 0 8px; font-size: 11px;">退出</button>
             </div>
           </div>
@@ -345,6 +346,10 @@
             <span>确认密码</span>
             <input id="registerPasswordConfirm" type="password" placeholder="再次输入密码" autocomplete="new-password" />
           </label>
+          <label>
+            <span>邀请码 / 验证码</span>
+            <input id="registerCode" type="text" placeholder="输入系统注册验证码" />
+          </label>
           <div id="registerError" style="color: #ef4444; font-size: 12px; margin-top: 4px; display: none;"></div>
           <div class="modal-actions" style="margin-top: 10px;">
             <a href="#" id="switchToLogin" style="font-size: 12px; color: var(--primary); text-decoration: none;">已有账号？立即登录</a>
@@ -352,6 +357,37 @@
           </div>
         </form>
       </section>
+    </div>
+
+    <!-- History Modal -->
+    <div id="historyModal" class="modal-backdrop" hidden>
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle" style="max-width: 800px; width: 90%;">
+        <div class="modal-heading">
+          <div>
+            <p class="section-index">历史</p>
+            <h2 id="historyModalTitle">生成历史记录</h2>
+          </div>
+          <button id="closeHistoryButton" class="icon-button" type="button" title="关闭" aria-label="关闭">×</button>
+        </div>
+        
+        <div class="history-content-scroll" style="max-height: 50vh; overflow-y: auto; padding: 12px 0;">
+          <div id="historyGrid" class="preview-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px;">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Image Lightbox Preview Modal -->
+    <div id="lightboxModal" class="modal-backdrop" style="z-index: 9999;" hidden>
+      <div class="lightbox-container" style="position: relative; max-width: 90vw; max-height: 90vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.85); padding: 20px; border-radius: var(--radius); border: 2px solid var(--border); box-shadow: var(--shadow-flat-lg); box-sizing: border-box;">
+        <button id="closeLightboxButton" class="icon-button" type="button" style="position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; min-height: 36px; font-size: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center;" title="关闭" aria-label="关闭">×</button>
+        <img id="lightboxImage" src="" alt="图片预览" style="max-width: 100%; max-height: 70vh; object-fit: contain; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 15px; background: var(--surface-2);" />
+        <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 15px; box-sizing: border-box;">
+          <span id="lightboxCaption" style="font-weight: 800; color: #ffffff; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; text-align: left;">图片预览</span>
+          <a id="lightboxDownloadLink" href="" download class="primary-button compact" style="min-height: 32px; font-size: 11px; text-decoration: none; padding: 0 12px; display: inline-flex; align-items: center;">下载图片</a>
+        </div>
+      </div>
     </div>
 
     <script src="/app.js" type="module"></script>

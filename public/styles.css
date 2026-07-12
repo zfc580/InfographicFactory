@@ -1975,3 +1975,43 @@ textarea:focus {
   display: none !important;
 }
 
+/* Image Lightbox Styles */
+#lightboxModal {
+  background: rgba(0, 0, 0, 0.75) !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: opacity 0.15s ease-in-out;
+}
+#lightboxModal[hidden] {
+  display: none !important;
+}
+.lightbox-container {
+  background: var(--surface) !important;
+  border: 2px solid var(--border) !important;
+  border-radius: var(--radius) !important;
+  padding: 24px !important;
+  box-shadow: var(--shadow-flat-lg) !important;
+  max-width: 90vw;
+  max-height: 90vh;
+  position: relative;
+}
+
+/* History Grid Scroll and Card Details */
+.history-content-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.history-content-scroll::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+.history-card-details {
+  padding: 4px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.4;
+  text-align: left;
+}
+

@@ -12,7 +12,7 @@ import { GoogleGenAI } from "@google/genai";
 import { dimensionsForRatio, makeMockPng } from "./png.js";
 import { buildEducationPrompt } from "./promptBuilder.js";
 import { imageSizes, ratios, stylePacks } from "./styles.js";
-import { initDatabase, getUserById, getUserByName, createUser, deductUserQuota, logGeneration, getUserCustomItems, updateUserCustomItems } from "./db.js";
+import { initDatabase, getUserById, getUserByName, createUser, deductUserQuota, logGeneration, getUserCustomItems, updateUserCustomItems, dbAll, getUnusedCode, useCode } from "./db.js";
 import { hashPassword, comparePassword, generateAccessToken, authenticateToken } from "./auth.js";
 import { parseDocument, splitIntoModules } from "./documentParser.js";
 
@@ -736,6 +736,15 @@ app.post("/api/auth/register", async (req, res) => {
   try {
     const username = String(req.body.username || "").trim();
     const password = String(req.body.password || "").trim();
+    const registrationCode = String(req.body.registrationCode || "").trim();
+
+    if (!registrationCode) {
+      return res.status(400).json({ error: "注册失败：邀请码/验证码不能为空。" });
+    }
+    const codeRecord = await getUnusedCode(registrationCode);
+    if (!codeRecord) {
+      return res.status(400).json({ error: "注册失败：邀请码/验证码不存在或已被使用。" });
+    }
 
     if (!username || !password) {
       return res.status(400).json({ error: "用户名和密码不能为空。" });
@@ -756,6 +765,8 @@ app.post("/api/auth/register", async (req, res) => {
     const initialQuota = parseInt(process.env.INIT_FREE_QUOTA || "10", 10);
     
     const result = await createUser(username, passwordHash, initialQuota);
+    await useCode(registrationCode, result.id);
+    
     const token = generateAccessToken(result.id, username);
 
     res.json({
@@ -924,6 +935,18 @@ app.post("/api/custom-items", authenticateToken, async (req, res) => {
   }
 });
 
+app.get("/api/history", authenticateToken, async (req, res) => {
+  try {
+    const rows = await dbAll(
+      "SELECT id, item_title as itemTitle, plan_name as planName, style_name as styleName, ratio, file_name as fileName, preview_url as previewUrl, created_at as createdAt FROM generation_logs WHERE user_id = ? AND status = 'success' ORDER BY created_at DESC",
+      [req.user.id]
+    );
+    res.json({ history: rows });
+  } catch (error) {
+    res.status(500).json({ error: `拉取生成历史失败：${error.message}` });
+  }
+});
+
 app.post("/api/generate", authenticateToken, async (req, res) => {
   try {
     const config = await readConfig();
@@ -1010,6 +1033,10 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
     // Quota validation
     const totalImagesToGenerate = selectedItems.length * plan.pages.length;
     const user = await getUserById(req.user.id);
+    if (!user) {
+      res.status(401).json({ error: "用户账户不存在或登录已失效，请重新登录。" });
+      return;
+    }
     if (user.quota < totalImagesToGenerate) {
       res.status(403).json({ error: `额度不足。当前任务需要生成 ${totalImagesToGenerate} 张图片，您剩余额度为 ${user.quota}。` });
       return;
@@ -1030,7 +1057,17 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
           
           // Deduct quota
           await deductUserQuota(req.user.id, 1);
-          await logGeneration(req.user.id, contentPack.id, item.title, plan.name, "success");
+          await logGeneration({
+            userId: req.user.id,
+            contentPack: contentPack.id,
+            itemTitle: item.title,
+            planName: plan.name,
+            status: "success",
+            fileName: imageResult.fileName,
+            previewUrl: makePreviewUrl(imageResult.outputPath),
+            styleName: style.name,
+            ratio: ratio
+          });
 
           outputs.push({
             contentPackId: contentPack.id,

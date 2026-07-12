@@ -4,6 +4,7 @@ import * as pdfParseModule from "pdf-parse";
 const pdfParse = pdfParseModule.default || pdfParseModule;
 import mammoth from "mammoth";
 import { GoogleGenAI } from "@google/genai";
+import https from "node:https";
 
 const MIN_TOTAL_CHARS = 50;
 
@@ -96,9 +97,52 @@ export async function splitIntoModules(text, apiKey) {
   return basicSplit(text, warnings);
 }
 
-async function aiSplit(text, apiKey, warnings) {
-  const ai = new GoogleGenAI({ apiKey });
+function callEvolinkChatApi(apiKey, body) {
+  return new Promise((resolve, reject) => {
+    const url = "https://api.evolink.ai/v1/chat/completions";
+    const urlObj = new URL(url);
+    const options = {
+      method: "POST",
+      hostname: urlObj.hostname,
+      path: urlObj.pathname + urlObj.search,
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json"
+      }
+    };
 
+    const req = https.request(options, (res) => {
+      let chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("end", () => {
+        const resBody = Buffer.concat(chunks).toString("utf8");
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          try {
+            resolve(JSON.parse(resBody));
+          } catch (e) {
+            reject(new Error(`解析 JSON 失败：${e.message}，响应：${resBody.slice(0, 500)}`));
+          }
+        } else {
+          reject(new Error(`EvoLink 接口返回状态码 ${res.statusCode}：${resBody.slice(0, 500)}`));
+        }
+      });
+    });
+
+    req.setTimeout(30000, () => {
+      req.destroy();
+      reject(new Error("连接 EvoLink 文本分析接口超时"));
+    });
+
+    req.on("error", (err) => {
+      reject(err);
+    });
+
+    req.write(JSON.stringify(body));
+    req.end();
+  });
+}
+
+async function aiSplit(text, apiKey, warnings) {
   const truncatedText = text.length > 12000 ? text.slice(0, 12000) + "\n\n（内容已截断）" : text;
 
   const prompt = `你是一个内容分析和拆分专家。用户上传了一份文档，需要你分析文档内容，将其拆分为多个独立的"模块"，每个模块适合生成一张信息图图片。
@@ -139,21 +183,42 @@ async function aiSplit(text, apiKey, warnings) {
 
 ${truncatedText}`;
 
-  const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: prompt,
-    config: {
-      responseModalities: ["TEXT"],
+  let jsonStr = "";
+  const provider = process.env.DEFAULT_PROVIDER || "yunwu";
+
+  if (provider === "evolink" || provider === "z-image-turbo") {
+    console.log(`[aiSplit] Using EvoLink Gemini-2.5-Flash for text analysis...`);
+    const body = {
+      model: "gemini-2.5-flash",
+      messages: [
+        { role: "user", content: prompt }
+      ],
       temperature: 0.3
+    };
+    const response = await callEvolinkChatApi(apiKey, body);
+    const content = response?.choices?.[0]?.message?.content;
+    if (!content) {
+      throw new Error("EvoLink AI 未返回有效文本");
     }
-  });
+    jsonStr = content.trim();
+  } else {
+    console.log(`[aiSplit] Using Google GenAI SDK for text analysis...`);
+    const ai = new GoogleGenAI({ apiKey });
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: prompt,
+      config: {
+        responseModalities: ["TEXT"],
+        temperature: 0.3
+      }
+    });
 
-  const textPart = response?.candidates?.[0]?.content?.parts?.find((p) => p.text);
-  if (!textPart?.text) {
-    throw new Error("AI 未返回有效文本");
+    const textPart = response?.candidates?.[0]?.content?.parts?.find((p) => p.text);
+    if (!textPart?.text) {
+      throw new Error("AI 未返回有效文本");
+    }
+    jsonStr = textPart.text.trim();
   }
-
-  let jsonStr = textPart.text.trim();
 
   const jsonMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
   if (jsonMatch) {
