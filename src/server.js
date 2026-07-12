@@ -55,9 +55,7 @@ const runsDir = path.join(localDir, "runs");
 const uploadsDir = path.join(localDir, "uploads");
 const latestRunPath = path.join(runsDir, "latest-prompts.json");
 const generatedIndexPath = path.join(localDir, "generated-index.json");
-const defaultOutputDir = isPackaged
-  ? path.join(process.cwd(), "output")
-  : path.join(rootDir, "output");
+const defaultOutputDir = path.join(localDir, "output");
 
 const app = express();
 const port = Number(process.env.PORT || 5173);
@@ -69,6 +67,7 @@ async function ensureLocalDirs() {
   await fs.mkdir(localDir, { recursive: true });
   await fs.mkdir(runsDir, { recursive: true });
   await fs.mkdir(uploadsDir, { recursive: true });
+  await fs.mkdir(defaultOutputDir, { recursive: true });
 }
 
 async function readJson(filePath) {
@@ -843,7 +842,13 @@ app.get("/api/preview-image", async (req, res) => {
       res.status(400).send("Missing image path.");
       return;
     }
-    const resolvedPath = path.resolve(filePath);
+    let targetPath = filePath;
+    // Fallback: If path contains "output", resolve it relative to our defaultOutputDir (handles local DB paths on Railway)
+    if (filePath.includes('/output/') || filePath.includes('\\output\\') || filePath.endsWith('/output') || filePath.endsWith('\\output')) {
+      const fileName = path.basename(filePath);
+      targetPath = path.join(defaultOutputDir, fileName);
+    }
+    const resolvedPath = path.resolve(targetPath);
 
     // Path Traversal Prevention
     const allowedDirs = [
