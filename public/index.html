@@ -34,7 +34,8 @@
             <button id="loginButton" class="secondary-button compact" type="button" style="min-height: 32px; padding: 0 12px; font-size: 12px;">登录 / 注册</button>
             <div id="userInfo" style="display: none; align-items: center; gap: 10px;">
               <span class="user-name-span" id="loggedInUser" style="font-weight: 700; color: var(--text);">加载中</span>
-              <span class="user-quota-pill" id="userQuota" style="background: var(--pastel-green); padding: 4px 10px; border-radius: 99px; font-weight: 800; font-size: 11px; color: #047857;">额度: --</span>
+              <span class="user-quota-pill" id="userQuota" style="background: var(--pastel-green); padding: 4px 10px; border-radius: 99px; font-weight: 800; font-size: 11px; color: #047857;">积分: --</span>
+              <button id="topupButton" class="secondary-button compact" type="button" style="min-height: 28px; padding: 0 10px; font-size: 11px; margin-right: 4px; background: var(--pastel-yellow); border-color: var(--border); display: none;">充值积分</button>
               <button id="historyButton" class="secondary-button compact" type="button" style="min-height: 28px; padding: 0 10px; font-size: 11px; margin-right: 4px; background: var(--pastel-blue); border-color: var(--border);">历史记录</button>
               <button id="logoutButton" class="ghost-button compact" type="button" style="min-height: 28px; padding: 0 8px; font-size: 11px;">退出</button>
             </div>
@@ -388,6 +389,56 @@
           <a id="lightboxDownloadLink" href="" download class="primary-button compact" style="min-height: 32px; font-size: 11px; text-decoration: none; padding: 0 12px; display: inline-flex; align-items: center;">下载图片</a>
         </div>
       </div>
+    </div>
+
+    <!-- Top-up Modal -->
+    <div id="topupModal" class="modal-backdrop" hidden>
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="topupModalTitle" style="max-width: 460px; width: 90%;">
+        <div class="modal-heading">
+          <div>
+            <p class="section-index">服务</p>
+            <h2 id="topupModalTitle">积分充值中心</h2>
+          </div>
+          <button id="closeTopupButton" class="icon-button" type="button" title="关闭" aria-label="关闭">×</button>
+        </div>
+
+        <div style="padding: 10px 0 20px; box-sizing: border-box;">
+          <div style="font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 12px; text-align: left;">第一步：选择积分套餐</div>
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px;">
+            <button class="resolution-button style-card-btn active" data-amount="9.9" data-points="100" style="height: auto; padding: 12px 8px; text-align: center; display: flex; flex-direction: column; gap: 4px; font-weight: 800; align-items: center; justify-content: center; box-sizing: border-box;">
+              <span style="font-size: 13px; color: var(--text);">100 积分</span>
+              <span style="font-size: 11px; color: var(--muted); font-weight: normal;">￥9.9 元</span>
+            </button>
+            <button class="resolution-button style-card-btn" data-amount="29.9" data-points="350" style="height: auto; padding: 12px 8px; text-align: center; display: flex; flex-direction: column; gap: 4px; font-weight: 800; align-items: center; justify-content: center; box-sizing: border-box;">
+              <span style="font-size: 13px; color: var(--text);">350 积分</span>
+              <span style="font-size: 11px; color: var(--muted); font-weight: normal;">￥29.9 元</span>
+              <span style="font-size: 9px; background: var(--pastel-pink); padding: 1px 4px; border-radius: 4px; margin-top: 2px; color: var(--text);">加赠 50 分</span>
+            </button>
+            <button class="resolution-button style-card-btn" data-amount="99.0" data-points="1200" style="height: auto; padding: 12px 8px; text-align: center; display: flex; flex-direction: column; gap: 4px; font-weight: 800; align-items: center; justify-content: center; box-sizing: border-box;">
+              <span style="font-size: 13px; color: var(--text);">1200 积分</span>
+              <span style="font-size: 11px; color: var(--muted); font-weight: normal;">￥99.0 元</span>
+              <span style="font-size: 9px; background: var(--pastel-pink); padding: 1px 4px; border-radius: 4px; margin-top: 2px; color: var(--text);">加赠 200 分</span>
+            </button>
+          </div>
+
+          <div style="font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 12px; text-align: left;">第二步：选择支付方式</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+            <button id="payMethodAlipay" class="resolution-button active" style="height: auto; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+              <span style="font-size: 16px;">🔵</span> 支付宝
+            </button>
+            <button id="payMethodWechat" class="resolution-button" style="height: auto; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+              <span style="font-size: 16px;">🟢</span> 微信支付
+            </button>
+          </div>
+
+          <div id="paymentActionArea" style="text-align: center; margin-top: 15px;">
+            <button id="submitPayButton" class="primary-button full-width" style="min-height: 44px; font-size: 15px; display: inline-flex; align-items: center; justify-content: center;">立即支付 ￥9.9 元</button>
+          </div>
+          <div style="font-size: 11px; color: var(--muted); text-align: center; margin-top: 12px; line-height: 1.4;">
+            ※ 1 积分可生图 1 张(Z模-0.5K)。支付完成后积分自动入账。
+          </div>
+        </div>
+      </section>
     </div>
 
     <script src="/app.js" type="module"></script>

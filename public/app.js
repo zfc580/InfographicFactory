@@ -104,7 +104,13 @@ const els = {
   closeLightboxButton: document.querySelector("#closeLightboxButton"),
   lightboxImage: document.querySelector("#lightboxImage"),
   lightboxCaption: document.querySelector("#lightboxCaption"),
-  lightboxDownloadLink: document.querySelector("#lightboxDownloadLink")
+  lightboxDownloadLink: document.querySelector("#lightboxDownloadLink"),
+  topupButton: document.querySelector("#topupButton"),
+  topupModal: document.querySelector("#topupModal"),
+  closeTopupButton: document.querySelector("#closeTopupButton"),
+  payMethodAlipay: document.querySelector("#payMethodAlipay"),
+  payMethodWechat: document.querySelector("#payMethodWechat"),
+  submitPayButton: document.querySelector("#submitPayButton")
 };
 
 async function getJson(url, options = {}) {
@@ -712,7 +718,28 @@ function updateGenerateButtons() {
   els.generateTopButton.disabled = !enabled;
   const missing = getMissingRequirements();
   els.generateHint.classList.toggle("ready", enabled);
-  els.generateHint.textContent = enabled ? "已满足生成条件，可以开始批量生成。" : `还需要：${missing.join("、")}`;
+  
+  if (enabled) {
+    let pointsPerImage = 1;
+    if (state.selectedModel === "z-image-turbo" || state.selectedModel === "z-image") {
+      if (state.selectedImageSize === "512") {
+        pointsPerImage = 1;
+      } else {
+        pointsPerImage = 2;
+      }
+    } else if (state.selectedModel === "dall-e-3" || state.selectedModel === "gpt-image-2") {
+      if (state.selectedImageSize === "512") {
+        pointsPerImage = 5;
+      } else {
+        pointsPerImage = 10;
+      }
+    }
+    const totalPoints = estimateOutputCount() * pointsPerImage;
+    els.generateHint.textContent = `已满足生成条件，本次任务预计消耗 ${totalPoints} 积分（单张 ${pointsPerImage} 积分）。`;
+  } else {
+    els.generateHint.textContent = `还需要：${missing.join("、")}`;
+  }
+  
   els.generateButton.title = enabled ? "" : missing.join("、");
   els.generateTopButton.title = enabled ? "" : missing.join("、");
 }
@@ -1097,7 +1124,7 @@ function updateAuthUI() {
     if (loginBtn) loginBtn.style.display = "none";
     if (userInfoDiv) userInfoDiv.style.display = "inline-flex";
     if (loggedInUserSpan) loggedInUserSpan.textContent = username;
-    if (userQuotaSpan) userQuotaSpan.textContent = `额度: ${quota ?? "--"} 次`;
+    if (userQuotaSpan) userQuotaSpan.textContent = `积分: ${quota ?? "--"} 分`;
   } else {
     if (loginBtn) loginBtn.style.display = "inline-flex";
     if (userInfoDiv) userInfoDiv.style.display = "none";
@@ -1280,6 +1307,119 @@ function setupAuthEvents() {
   }
 }
 
+// --- Top-up & Payment UI Logic ---
+
+let topupState = {
+  selectedAmount: "9.9",
+  selectedPoints: 100,
+  paymentMethod: "alipay"
+};
+
+function openTopup() {
+  if (els.topupModal) {
+    els.topupModal.hidden = false;
+    resetTopupModalSelection();
+  }
+}
+
+function closeTopup() {
+  if (els.topupModal) {
+    els.topupModal.hidden = true;
+  }
+}
+
+function resetTopupModalSelection() {
+  const packages = els.topupModal.querySelectorAll(".style-card-btn");
+  packages.forEach(pkg => {
+    const amt = pkg.getAttribute("data-amount");
+    if (amt === "9.9") {
+      pkg.classList.add("active");
+    } else {
+      pkg.classList.remove("active");
+    }
+  });
+
+  topupState.selectedAmount = "9.9";
+  topupState.selectedPoints = 100;
+  topupState.paymentMethod = "alipay";
+
+  els.payMethodAlipay.classList.add("active");
+  els.payMethodWechat.classList.remove("active");
+
+  els.submitPayButton.textContent = `立即支付 ￥9.9 元`;
+}
+
+function setupTopupEvents() {
+  if (!els.topupModal) return;
+
+  const packages = els.topupModal.querySelectorAll(".style-card-btn");
+  packages.forEach(pkg => {
+    pkg.addEventListener("click", () => {
+      packages.forEach(p => p.classList.remove("active"));
+      pkg.classList.add("active");
+
+      topupState.selectedAmount = pkg.getAttribute("data-amount");
+      topupState.selectedPoints = parseInt(pkg.getAttribute("data-points"), 10);
+      els.submitPayButton.textContent = `立即支付 ￥${topupState.selectedAmount} 元`;
+    });
+  });
+
+  els.payMethodAlipay.addEventListener("click", () => {
+    els.payMethodAlipay.classList.add("active");
+    els.payMethodWechat.classList.remove("active");
+    topupState.paymentMethod = "alipay";
+  });
+
+  els.payMethodWechat.addEventListener("click", () => {
+    els.payMethodAlipay.classList.remove("active");
+    els.payMethodWechat.classList.add("active");
+    topupState.paymentMethod = "wechat";
+  });
+
+  els.closeTopupButton.addEventListener("click", closeTopup);
+  els.topupButton.addEventListener("click", openTopup);
+
+  els.submitPayButton.addEventListener("click", async () => {
+    try {
+      els.submitPayButton.disabled = true;
+      els.submitPayButton.textContent = "创建支付中...";
+
+      const res = await getJson("/api/payment/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: parseFloat(topupState.selectedAmount),
+          points: topupState.selectedPoints,
+          paymentMethod: topupState.paymentMethod
+        })
+      });
+
+      if (res.error) {
+        alert("创建订单失败: " + res.error);
+        return;
+      }
+
+      // Open cashier in new window
+      const payWindow = window.open(res.payUrl, "_blank");
+
+      // Polling or check focus to refresh points when they return
+      const checkInterval = setInterval(async () => {
+        if (!payWindow || payWindow.closed) {
+          clearInterval(checkInterval);
+          // Refresh user profile/points info!
+          await refreshUserProfile();
+        }
+      }, 1000);
+
+    } catch (err) {
+      alert("支付发起失败: " + err.message);
+    } finally {
+      els.submitPayButton.disabled = false;
+      els.submitPayButton.textContent = `立即支付 ￥${topupState.selectedAmount} 元`;
+    }
+  });
+}
+
 function showNotification(msg) {
   const box = document.createElement("div");
   box.style.position = "fixed";
@@ -1300,6 +1440,7 @@ function showNotification(msg) {
 
 async function init() {
   setupAuthEvents();
+  setupTopupEvents();
   updateAuthUI();
   refreshUserProfile().catch(() => {});
 

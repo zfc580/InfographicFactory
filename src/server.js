@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import multer from "multer";
+import crypto from "node:crypto";
 import os from "node:os";
 import { exec } from "node:child_process";
 import http from "node:http";
@@ -12,7 +13,7 @@ import { GoogleGenAI } from "@google/genai";
 import { dimensionsForRatio, makeMockPng } from "./png.js";
 import { buildEducationPrompt } from "./promptBuilder.js";
 import { imageSizes, ratios, stylePacks } from "./styles.js";
-import { initDatabase, getUserById, getUserByName, createUser, deductUserQuota, logGeneration, getUserCustomItems, updateUserCustomItems, dbAll, getUnusedCode, useCode } from "./db.js";
+import { initDatabase, getUserById, getUserByName, createUser, deductUserQuota, logGeneration, getUserCustomItems, updateUserCustomItems, dbAll, getUnusedCode, useCode, createPaymentOrder, getOrderByNo, fulfillOrder } from "./db.js";
 import { hashPassword, comparePassword, generateAccessToken, authenticateToken } from "./auth.js";
 import { parseDocument, splitIntoModules } from "./documentParser.js";
 
@@ -947,6 +948,257 @@ app.get("/api/history", authenticateToken, async (req, res) => {
   }
 });
 
+// --- Payment Order & Checkout Routes ---
+
+app.post("/api/payment/create-order", authenticateToken, async (req, res) => {
+  try {
+    const { amount, points, paymentMethod } = req.body;
+    if (!amount || !points || !paymentMethod) {
+      return res.status(400).json({ error: "参数不完整。" });
+    }
+
+    const orderNo = "ORDER-" + Date.now() + "-" + crypto.randomBytes(4).toString("hex").toUpperCase();
+    await createPaymentOrder({
+      userId: req.user.id,
+      orderNo,
+      amount,
+      points,
+      paymentMethod
+    });
+
+    // Currently we only have mock payment, we return the mock pay URL
+    const mockPayUrl = `/api/payment/mock-checkout?orderNo=${orderNo}&amount=${amount}&points=${points}&method=${paymentMethod}`;
+    res.json({ orderNo, payUrl: mockPayUrl, mock: true });
+  } catch (error) {
+    res.status(500).json({ error: `创建支付订单失败：${error.message}` });
+  }
+});
+
+app.get("/api/payment/mock-checkout", async (req, res) => {
+  const { orderNo, amount, points, method } = req.query;
+  const qrColor = method === "wechat" ? "#07c160" : "#1677ff";
+  const methodLabel = method === "wechat" ? "微信支付" : "支付宝";
+
+  res.send(`
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="UTF-8">
+      <title>模拟收银台</title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <style>
+        body { font-family: -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f2f5; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+        .card { background: #fff; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); padding: 30px; text-align: center; max-width: 400px; width: 90%; }
+        h2 { margin-top: 0; color: #1f2937; }
+        .amount { font-size: 32px; font-weight: 800; color: #ef4444; margin: 15px 0; }
+        .qr-placeholder { width: 200px; height: 200px; margin: 20px auto; border: 1px solid #e5e7eb; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font-weight: bold; background: ${qrColor}; }
+        .btn { background: #1f2937; color: #fff; border: none; padding: 12px 24px; border-radius: 6px; font-weight: bold; cursor: pointer; width: 100%; font-size: 16px; margin-top: 20px; transition: opacity 0.2s; }
+        .btn:hover { opacity: 0.9; }
+        .info { font-size: 13px; color: #6b7280; margin-top: 10px; }
+      </style>
+    </head>
+    <body>
+      <div class="card">
+        <h2>模拟收银台 (${methodLabel})</h2>
+        <div class="info">订单号: ${orderNo}</div>
+        <div class="amount">￥${amount}</div>
+        <div class="info">充值积分: <strong>${points}</strong></div>
+        <div class="qr-placeholder">
+          <div style="font-size: 16px;">模拟扫码支付</div>
+          <div style="font-size: 12px; margin-top: 5px;">扫码无效，请点击下方按钮</div>
+        </div>
+        <button class="btn" onclick="payNow()">我已支付 (模拟回调)</button>
+        <div class="info" style="margin-top: 15px; font-style: italic;">注意：此为开发者模拟沙箱页面，不产生真实扣款。</div>
+      </div>
+      <script>
+        function payNow() {
+          fetch('/api/payment/notify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ orderNo: '${orderNo}' })
+          })
+          .then(res => res.json())
+          .then(data => {
+            if (data.ok) {
+              alert('支付成功！积分已到账。请返回主页并关闭此窗口。');
+              window.close();
+            } else {
+              alert('支付处理失败：' + data.error);
+            }
+          })
+          .catch(err => alert('网络错误：' + err.message));
+        }
+      </script>
+    </body>
+    </html>
+  `);
+});
+
+app.post("/api/payment/notify", async (req, res) => {
+  try {
+    const { orderNo } = req.body;
+    if (!orderNo) {
+      return res.status(400).json({ error: "订单号为空。" });
+    }
+
+    const order = await getOrderByNo(orderNo);
+    if (!order) {
+      return res.status(404).json({ error: "订单未找到。" });
+    }
+
+    if (order.status === "paid") {
+      return res.json({ ok: true, message: "订单已支付。" });
+    }
+
+    const result = await fulfillOrder(orderNo);
+    if (result.changes > 0) {
+      console.log(`[Payment] Order ${orderNo} processed successfully. Credited ${order.points} points to user ${order.user_id}`);
+      res.json({ ok: true, message: "支付成功，积分已到账。" });
+    } else {
+      res.status(400).json({ error: "订单核销失败。" });
+    }
+  } catch (error) {
+    res.status(500).json({ error: `核销失败：${error.message}` });
+  }
+});
+
+// --- Admin Invitation Codes Dashboard ---
+
+app.get("/api/admin/invitation-codes", async (req, res) => {
+  try {
+    const adminToken = req.query.token;
+    const expectedToken = process.env.REGISTRATION_CODE || "InfographicFactory2026";
+    if (!adminToken || adminToken !== expectedToken) {
+      return res.status(403).send("<h1>403 Forbidden</h1><p>未授权访问，请输入正确的管理员 Token 校验码。</p>");
+    }
+
+    const rows = await dbAll(`
+      SELECT ic.code, ic.is_used as isUsed, ic.used_at as usedAt, u.username 
+      FROM invitation_codes ic
+      LEFT JOIN users u ON ic.used_by = u.id
+      ORDER BY ic.is_used ASC, ic.id ASC
+    `);
+
+    const unusedCodes = rows.filter(r => !r.isUsed);
+    const usedCodes = rows.filter(r => r.isUsed);
+
+    res.send(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="UTF-8">
+        <title>验证码管理看板 - 管理员专属</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <style>
+          body { font-family: -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; background: #f8fafc; color: #1e293b; margin: 0; padding: 40px 20px; }
+          .container { max-width: 1000px; margin: 0 auto; }
+          header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; }
+          h1 { margin: 0; font-size: 26px; font-weight: 800; }
+          .stats { display: flex; gap: 15px; }
+          .stat-card { background: #fff; padding: 10px 20px; border-radius: 8px; border: 1px solid #e2e8f0; font-weight: bold; }
+          .stat-card.unused { border-left: 4px solid #10b981; }
+          .stat-card.used { border-left: 4px solid #64748b; }
+          
+          .section-title { font-size: 18px; font-weight: 800; margin: 30px 0 15px; display: flex; align-items: center; gap: 10px; }
+          .badge { background: #e2e8f0; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: normal; }
+          
+          .code-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 15px; }
+          .code-card { background: #fff; border: 1px solid #e2e8f0; padding: 15px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.05); transition: transform 0.15s; }
+          .code-card:hover { transform: translateY(-2px); border-color: #cbd5e1; }
+          .code-text { font-family: monospace; font-size: 15px; font-weight: bold; color: #0f172a; }
+          .copy-btn { background: #f1f5f9; color: #475569; border: none; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; transition: all 0.2s; }
+          .copy-btn:hover { background: #3b82f6; color: #fff; }
+          
+          table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+          th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+          th { background: #f1f5f9; font-weight: bold; color: #475569; font-size: 13px; }
+          tr:last-child td { border-bottom: none; }
+          
+          .notification { position: fixed; bottom: 20px; right: 20px; background: #1e293b; color: #fff; padding: 10px 20px; border-radius: 6px; font-size: 13px; font-weight: bold; opacity: 0; transition: opacity 0.3s; z-index: 9999; }
+          .notification.show { opacity: 1; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <header>
+            <div>
+              <h1>🎫 验证码管理看板</h1>
+              <p style="margin: 5px 0 0; color: #64748b; font-size: 13px;">个体工商户注册码分发与追踪系统</p>
+            </div>
+            <div class="stats">
+              <div class="stat-card unused">未使用：\${unusedCodes.length} 个</div>
+              <div class="stat-card used">已使用：\${usedCodes.length} 个</div>
+            </div>
+          </header>
+
+          <div class="section-title">
+            <span>🟢 未使用验证码（点击右侧可直接复制）</span>
+            <span class="badge">\${unusedCodes.length}</span>
+          </div>
+          
+          <div class="code-grid">
+            \${unusedCodes.map(c => \`
+              <div class="code-card">
+                <span class="code-text">\${c.code}</span>
+                <button class="copy-btn" onclick="copyToClipboard('\${c.code}', this)">复制</button>
+              </div>
+            \`).join('')}
+          </div>
+
+          <div class="section-title">
+            <span>⚪ 已使用验证码追踪记录</span>
+            <span class="badge">\${usedCodes.length}</span>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>验证码 (Code)</th>
+                <th>使用用户 (User)</th>
+                <th>使用时间 (Time)</th>
+              </tr>
+            </thead>
+            <tbody>
+              \${usedCodes.length === 0 ? '<tr><td colspan="3" style="text-align: center; color: #64748b;">暂无已使用记录</td></tr>' : usedCodes.map(c => \`
+                <tr>
+                  <td style="font-family: monospace; font-weight: bold;">\${c.code}</td>
+                  <td><span style="background: #eff6ff; color: #1d4ed8; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">\${c.username}</span></td>
+                  <td style="color: #64748b; font-size: 13px;">\${new Date(c.usedAt).toLocaleString()}</td>
+                </tr>
+              \`).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div id="toast" class="notification">已复制到剪贴板！</div>
+
+        <script>
+          function copyToClipboard(text, btn) {
+            navigator.clipboard.writeText(text).then(() => {
+              const toast = document.getElementById('toast');
+              toast.classList.add('show');
+              setTimeout(() => toast.classList.remove('show'), 2000);
+              
+              const oldText = btn.textContent;
+              btn.textContent = '已复制';
+              btn.style.background = '#10b981';
+              btn.style.color = '#fff';
+              setTimeout(() => {
+                btn.textContent = oldText;
+                btn.style.background = '';
+                btn.style.color = '';
+              }, 1000);
+            });
+          }
+        </script>
+      </body>
+      </html>
+    `);
+  } catch (error) {
+    res.status(500).send(`<h1>500 Internal Error</h1><p>${error.message}</p>`);
+  }
+});
+
 app.post("/api/generate", authenticateToken, async (req, res) => {
   try {
     const config = await readConfig();
@@ -1030,15 +1282,34 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
       return;
     }
 
-    // Quota validation
+    // Points cost calculation based on model and resolution size
+    let pointsPerImage = 1;
+    const activeModel = reqModel || config.model;
+
+    if (activeModel === "z-image-turbo" || activeModel === "z-image") {
+      if (imageSize === "512") {
+        pointsPerImage = 1;
+      } else {
+        pointsPerImage = 2;
+      }
+    } else if (activeModel === "dall-e-3" || activeModel === "gpt-image-2") {
+      if (imageSize === "512") {
+        pointsPerImage = 5;
+      } else {
+        pointsPerImage = 10;
+      }
+    }
+
     const totalImagesToGenerate = selectedItems.length * plan.pages.length;
+    const totalPointsToDeduct = totalImagesToGenerate * pointsPerImage;
+
     const user = await getUserById(req.user.id);
     if (!user) {
       res.status(401).json({ error: "用户账户不存在或登录已失效，请重新登录。" });
       return;
     }
-    if (user.quota < totalImagesToGenerate) {
-      res.status(403).json({ error: `额度不足。当前任务需要生成 ${totalImagesToGenerate} 张图片，您剩余额度为 ${user.quota}。` });
+    if (user.points < totalPointsToDeduct) {
+      res.status(403).json({ error: `积分不足。本次任务共需 ${totalPointsToDeduct} 积分（单张消耗 ${pointsPerImage} 积分），您当前仅剩 ${user.points} 积分。` });
       return;
     }
 
@@ -1055,8 +1326,8 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
           };
           const imageResult = await generateImage({ config: activeConfig, outputDir, fileBaseName, item, page, styleId: style.id, ratio, imageSize, prompt });
           
-          // Deduct quota
-          await deductUserQuota(req.user.id, 1);
+          // Deduct points
+          await deductUserQuota(req.user.id, pointsPerImage);
           await logGeneration({
             userId: req.user.id,
             contentPack: contentPack.id,
