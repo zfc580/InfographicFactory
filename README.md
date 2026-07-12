@@ -1,126 +1,84 @@
-# 知识卡片信息图批量生成工具 MVP
+# 知识卡片信息图批量生成平台 (SaaS 多用户版)
 
-这是一个本地网页版 MVP，用于把教育资料批量生成统一风格的信息图图片。当前版本已从“只选择古诗生成单张图”升级为“内容包 + 生成方案 + 视觉风格”的工作流，面向小红书教育博主、老师、教培运营和家长资料号。
+这是一个工业级、开箱即用的多用户 SaaS 版教育资料卡片信息图批量生成工具。本系统已从单用户 MVP 升级为**多用户隔离架构**，支持微信/支付宝虚拟积分消费模型、一次性邀请码注册核销机制、智能段落拆分，以及管理员专用的验证码管理后台看板。
 
-当前默认提供 Mock 生图逻辑，会生成真实 PNG 文件，便于验证完整流程。后续可以在 `src/server.js` 的生成逻辑中接入 Gemini、OpenAI 或 Leonardo 的真实生图接口。
+---
 
-## 启动
+## 🌟 核心技术栈与架构设计
 
-```bash
-npm install
-npm start
-```
+本项目采用前后端分离的极简、轻量级、跨平台技术选型：
+* **前端 (Client)**：Vanilla HTML5 + 原生 CSS (Glassmorphism 磨砂设计) + 原生 JavaScript，免去繁重打包构建，秒级加载。
+* **服务端 (Server)**：Node.js + Express，轻量、响应迅速。
+* **数据库 (Database)**：使用 Node.js 22+ 内置的 `node:sqlite` 免编译官方原生 SQLite 驱动，保障数据库极速存取与 100% 平台无关的高可用移植，无任何底层 C++ 依赖编译报错风险。
+* **大模型服务 (AI Models)**：
+  * **智能拆分**：接入 EvoLink 兼容接口的 `gemini-2.5-flash` 用于文本内容的智能段落分区与总结。
+  * **大纲画图**：全面对接 EvoLink / Gemini 异步生图，支持极速 Z Image 极速版和旗舰 GPT Image 2 图像生成。
 
-启动后打开：
+---
 
-```text
-http://localhost:5173
-```
+## 🔑 会员积分与差异化抵扣设计
 
-## 当前内容包
+平台采用**虚拟积分点数（Points）**进行计费与生图管控：
+* **注册赠送**：新用户在注册时输入有效激活码，系统会自动赠送 **`30` 积分点数**（由 `.env` 的 `INIT_FREE_QUOTA` 字段配置）。
+* **差异化消耗扣减**：
+  * **Z Image (z-image-turbo)**：`512px` 分辨率扣除 **1 积分**；`1024px及以上` 分辨率扣除 **2 积分**。
+  * **GPT Image (gpt-image-2 / dall-e-3)**：`512px` 分辨率扣除 **5 积分**；`1024px及以上` 扣除 **10 积分**。
+* **扣费流向**：生图前校验积分，成功生成单张图片后，在 SQLite 事务中直接扣除对应点数，并实时返回剩余积分至前端显示。
 
-1. `小学必背古诗词 75 首`
-   - 复用内置古诗数据：`data/poems/primary-school-poems-75.json`
-   - 支持收藏复习图、注释译文讲解图、背诵打卡图、诗意插画图、小红书多页笔记
+---
 
-2. `小学 1-6 年级数学知识点`
-   - 示例数据：`data/content-packs/primary-knowledge-1-6.json`
-   - 当前收录 96 条数学知识点，覆盖 1-6 年级上下册主要单元
-   - 支持数学知识点速记卡、数学例题讲解图、每日一练图、图解理解卡、小红书数学知识点合集
+## 🎫 邀请码/注册码一客一码管理流程
 
-## 使用流程
+为了防范刷号薅羊毛行为，系统设计了**一客一码、一次性激活核销机制**：
+1. **自动发卡初始化**：服务器首次启动时，若检测到激活码表为空，会自动在 SQLite 中 seeding 随机生成 **100 个** 格式为 `IF-XXXX-XXXX` 的唯一验证码。
+2. **本地文件自动导出**：每次开机或核销变化时，系统自动将当前所有**未使用**的激活码清单写入：
+   `./.local/unused_invitation_codes.txt`
+3. **一次性安全核销**：用户注册时填入激活码，后端在单次事务中执行校验，注册成功后立即将该码状态更新为 `is_used = 1`，彻底拦截二次使用。
 
-1. 在“模型配置”中选择平台。演示时可选择 `Mock 本地演示`，不需要 API Key。
-2. 在“内容选择”中选择内容包。
-3. 选择一个生成方案。
-4. 在“内容清单”中使用搜索、学科、年级、标签和生成状态筛选内容。
-5. 选择前 7 条、前 10 条、当前列表或全部未生成内容。
-6. 在右侧选择视觉风格、图片比例、图片分辨率和本地输出目录。
-7. 点击“开始生成”。
-8. 页面会显示生成结果预览，图片会保存到输出目录。
+### 📊 管理员专属验证码看板 (Dashboard)
+为方便管理员在线管理、提取和追踪这 100 个激活码，本系统提供了一个免鉴权账号的专属网页看板：
+* **访问路径**：`http://localhost:5173/api/admin/invitation-codes?token=<REGISTRATION_CODE>`
+  * *(注：参数 `token` 为您在 `.env` 中配置的 `REGISTRATION_CODE` 字符串)*
+* **核心优势**：
+  * **一键复制**：所有未用激活码在卡片网格中整齐排列，一键点击即可完成复制和状态提示，免去打开文本文件的繁琐步骤。
+  * **动态核销追踪**：下方实时展示已核销激活码的关联用户（User）及精确核销时间（Time），全面追踪用户来源。
 
-## 配置化结构
+---
 
-生成能力由三类配置共同决定：
+## 🛠️ 本地启动与部署步骤
 
-```text
-内容包 + 生成方案 + 视觉风格
-```
+### 1. 本地启动
 
-生成方案配置：
+1. **环境准备**：确认本地已安装 Node.js 22 或更高版本。
+2. **复制配置文件**：
+   在根目录下编辑 `.env`（默认已为您配置）：
+   ```env
+   DEFAULT_PROVIDER=evolink
+   DEFAULT_API_KEY=您的EvoLink-ApiKey
+   DEFAULT_MODEL=z-image-turbo
+   JWT_SECRET=local_test_key_jwt_secret_123
+   INIT_FREE_QUOTA=30
+   PORT=5173
+   REGISTRATION_CODE=InfographicFactory2026
+   ```
+3. **安装依赖与运行**：
+   ```bash
+   npm install
+   npm run start:local
+   ```
+4. 打开浏览器访问 `http://localhost:5173`。
 
-```text
-data/generation-plans/education-plans.json
-```
+### 2. 部署至 Railway.app 云端
 
-视觉风格配置：
+Railway 通过拉取您的 GitHub 分支自动部署。为了让数据库和注册码在重新部署时不丢失，必须配置**持久化云盘**：
 
-```text
-src/styles.js
-```
-
-当前仅保留 4 个固定风格包：
-
-- 小红书资料风
-- 清爽课本风
-- 练习册风
-- 课堂图解风
-
-通用 Prompt 模板：
-
-```text
-prompts/education-card.md
-```
-
-产品说明文档：
-
-```text
-docs/content-selection-product-spec.md
-```
-
-## 本地配置
-
-API Key 会保存到本机：
-
-```text
-.local/config.json
-```
-
-最新一次生成的 Prompt 会保存到：
-
-```text
-.local/runs/latest-prompts.json
-```
-
-生成状态索引会保存到：
-
-```text
-.local/generated-index.json
-```
-
-## Gemini 图片参数
-
-Gemini 3.1 Flash Image 支持通过 `generationConfig.responseFormat.image` 传入：
-
-- `aspectRatio`：图片比例，例如 `3:4`、`9:16`、`4:3`、`16:9`、`1:1`
-- `imageSize`：图片分辨率，可选 `512`、`1K`、`2K`、`4K`
-
-当前项目会把页面选择的图片比例和分辨率传入 Gemini API。若 fallback 到 `gemini-2.5-flash-image`，后端只传入 `aspectRatio`，因为该模型不支持同样的 `imageSize` 配置。
-
-## 验证
-
-运行自动验证：
-
-```bash
-npm test
-```
-
-验证内容包括：
-
-- 古诗词内容包和小学知识点内容包可读取
-- 生成方案配置可读取
-- 风格包、图片比例和分辨率存在
-- 模型配置能保存
-- 旧版古诗生成接口保持兼容
-- 新版内容包生成接口能批量生成多页图片
-- 输出文件、预览 URL 和 Prompt 记录正常
+1. **创建服务**：在 Railway 中从您的 GitHub 仓库导入，并选择 `saas-version` 分支。
+2. **配置环境变量**：在 Railway 服务的 **Variables** 选项卡中配置上述 `.env` 里的各项环境变量。
+3. **挂载持久盘 (Volume) — 核心防丢失机制**：
+   * 在 Railway 项目画布中新建一个 `1 GB` 的 **Volume**。
+   * 点击服务卡片，进入 **Settings**，滚动到 **Volumes** 区域。
+   * 点击 **Mount Volume** 挂载该云盘，**挂载路径务必填写为 `/app/.local`**。
+   * *效果：SQLite 数据库 `.local/saas.db` 和线上导出的验证码文件将写入此持久盘，在部署升级或服务器重启时数据不会丢失。*
+4. **访问线上看板**：部署完成后，打开您的线上域名：
+   `https://xxx.up.railway.app/api/admin/invitation-codes?token=您的REGISTRATION_CODE`
+   直接提取和分发线上激活码！
