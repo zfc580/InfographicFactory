@@ -12,6 +12,14 @@ window.onunhandledrejection = function(event) {
   logToServer(`GLOBAL REJECTION: ${event.reason} - Stack: ${event.reason ? event.reason.stack : ""}`);
 };
 
+function parseDbDate(dateStr) {
+  if (!dateStr) return new Date();
+  if (typeof dateStr === "string" && !dateStr.includes("T") && !dateStr.includes("Z")) {
+    return new Date(dateStr.replace(" ", "T") + "Z");
+  }
+  return new Date(dateStr);
+}
+
 const state = {
   contentPacks: [],
   generationPlans: [],
@@ -566,7 +574,7 @@ async function openHistory() {
       detailDiv.innerHTML = `
         方案: ${escapeHtml(item.planName)}<br/>
         风格: ${escapeHtml(item.styleName)} (${escapeHtml(item.ratio)})<br/>
-        时间: ${escapeHtml(new Date(item.createdAt).toLocaleString())}
+        时间: ${escapeHtml(parseDbDate(item.createdAt).toLocaleString())}
       `;
 
       const actionDiv = document.createElement("div");
@@ -833,6 +841,7 @@ async function generate() {
   }
 
   state.isGenerating = true;
+  if (typeof switchToMobileTab === "function") switchToMobileTab("result");
   state.generatedOutputs = [];
   renderPreview();
   els.previewStatus.textContent = "生成中";
@@ -1283,6 +1292,34 @@ function setupAuthEvents() {
     });
   }
 
+  // Copy WeChat ID handler
+  const wechatCopyBtn = document.getElementById("wechatCopyBtn");
+  if (wechatCopyBtn) {
+    wechatCopyBtn.addEventListener("click", () => {
+      const wechatId = document.getElementById("wechatIdVal").textContent;
+      navigator.clipboard.writeText(wechatId).then(() => {
+        const originalText = wechatCopyBtn.textContent;
+        wechatCopyBtn.textContent = "已复制！";
+        wechatCopyBtn.style.background = "#10b981";
+        setTimeout(() => {
+          wechatCopyBtn.textContent = originalText;
+          wechatCopyBtn.style.background = "";
+        }, 1500);
+      }).catch(err => {
+        console.error("Failed to copy WeChat ID:", err);
+        showNotification("复制失败，请手动选择微信号复制。");
+      });
+    });
+  }
+
+  // WeChat QR Code Click Preview handler
+  const wechatQrImg = document.querySelector(".wechat-qr-img");
+  if (wechatQrImg) {
+    wechatQrImg.addEventListener("click", () => {
+      showImagePreview("/wechat-qr.jpg", "管理员微信二维码 (扫码索要验证码)");
+    });
+  }
+
   // History Modal handlers
   if (els.historyButton) {
     els.historyButton.addEventListener("click", openHistory);
@@ -1466,8 +1503,8 @@ async function init() {
   if (state.config.provider === "evolink" || state.config.provider === "z-image-turbo") {
     if (els.modelSection) els.modelSection.style.display = "block";
     state.models = [
-      { value: "z-image-turbo", label: "Z Image Turbo", description: "极速生成 · 高清画质 ($0.0039/张)" },
-      { value: "gpt-image-2", label: "GPT Image 2", description: "复杂语义 · 顶级拟真 ($0.04/张)" }
+      { value: "z-image-turbo", label: "Z Image Turbo", description: "极速生成 · 高清画质 (消耗 1 ~ 2 积分 / 张)" },
+      { value: "gpt-image-2", label: "GPT Image 2", description: "复杂语义 · 顶级拟真 (消耗 5 ~ 10 积分 / 张)" }
     ];
     state.selectedModel = state.config.model || "z-image-turbo";
     renderModels();
@@ -1487,6 +1524,7 @@ async function init() {
   setProgress(0, 0, "等待开始");
   await loadItems();
   updateSelectionCount();
+  setupMobileNav();
   logMessage(`内容配置已加载：${state.contentPacks.length} 个内容包，${state.generationPlans.length} 个生成方案。`);
 }
 
@@ -1582,3 +1620,30 @@ els.parseTextButton.addEventListener("click", parseTextInput);
 init().catch((error) => {
   logMessage(`初始化失败：${error.message}`);
 });
+
+window.switchToMobileTab = switchToMobileTab;
+
+function switchToMobileTab(tab) {
+  const appShell = document.querySelector(".app-shell");
+  if (appShell) {
+    appShell.setAttribute("data-mobile-tab", tab);
+    const navItems = document.querySelectorAll(".mobile-nav-item");
+    navItems.forEach(item => {
+      if (item.getAttribute("data-tab") === tab) {
+        item.classList.add("active");
+      } else {
+        item.classList.remove("active");
+      }
+    });
+  }
+}
+
+function setupMobileNav() {
+  const mobileNavItems = document.querySelectorAll(".mobile-nav-item");
+  mobileNavItems.forEach(item => {
+    item.addEventListener("click", () => {
+      const tab = item.getAttribute("data-tab");
+      switchToMobileTab(tab);
+    });
+  });
+}

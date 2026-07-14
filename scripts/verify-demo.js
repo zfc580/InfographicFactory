@@ -125,7 +125,7 @@ async function waitForServer() {
 async function startServer() {
   serverProcess = spawn(process.execPath, ["src/server.js"], {
     cwd: rootDir,
-    env: { ...process.env, PORT: String(port) },
+    env: { ...process.env, PORT: String(port), INIT_FREE_QUOTA: "9999" },
     stdio: ["ignore", "pipe", "pipe"]
   });
 
@@ -153,8 +153,16 @@ async function restartServer() {
   await startServer();
 }
 
+let authToken = "";
+
 async function request(path, options = {}) {
   const url = `${baseUrl}${path}`;
+  
+  if (authToken) {
+    options.headers = options.headers || {};
+    options.headers["Authorization"] = `Bearer ${authToken}`;
+  }
+  
   const response = await fetch(url, options);
   let body = null;
   const contentType = response.headers.get("content-type") || "";
@@ -165,6 +173,7 @@ async function request(path, options = {}) {
   }
   return { status: response.status, body, headers: response.headers };
 }
+
 
 let passedCount = 0;
 let failedCount = 0;
@@ -180,6 +189,33 @@ async function runTest(id, name, fn) {
     console.error(error);
     failures.push({ id, name, error: error.message || error });
     failedCount++;
+  }
+}
+
+async function registerTestUser() {
+  try {
+    const txtPath = path.join(rootDir, ".local", "unused_invitation_codes.txt");
+    const content = await fs.readFile(txtPath, "utf8");
+    const lines = content.trim().split("\n").filter(Boolean);
+    if (lines.length > 0) {
+      const code = lines[0];
+      const regRes = await request("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: "test_" + Math.random().toString(36).slice(2, 10),
+          password: "testpassword123",
+          registrationCode: code
+        })
+      });
+      if (regRes.status === 200 && regRes.body && regRes.body.token) {
+        authToken = regRes.body.token;
+      } else {
+        console.warn("Test user registration returned status:", regRes.status, regRes.body);
+      }
+    }
+  } catch (e) {
+    console.warn("Failed to set up test user authentication:", e.message);
   }
 }
 
@@ -206,6 +242,8 @@ async function main() {
   await startServer();
 
   try {
+    await registerTestUser();
+
     // Reset server configuration to mock mode initially
     await request("/api/config", {
       method: "POST",
@@ -282,7 +320,7 @@ async function main() {
     await runTest("T1_CP_03", "TXT File Upload Parsing", async () => {
       const formData = new FormData();
       formData.append("file", new Blob([longText], { type: "text/plain" }), "sample.txt");
-      const res = await fetch(`${baseUrl}/api/upload-document`, { method: "POST", body: formData });
+      const res = await fetch(`${baseUrl}/api/upload-document`, { method: "POST", body: formData, headers: authToken ? { "Authorization": `Bearer ${authToken}` } : {} });
       const body = await res.json();
       assert(res.status === 200, "Status must be 200");
       assert(body.text.includes("Segment 1"), "TXT file text extraction mismatch");
@@ -293,7 +331,7 @@ async function main() {
       const mdText = "# Header\n\nThis is a **bold** paragraph with [link](url). Let's make it long enough to pass the 50 characters limit. Segment 2.";
       const formData = new FormData();
       formData.append("file", new Blob([mdText], { type: "text/markdown" }), "sample.md");
-      const res = await fetch(`${baseUrl}/api/upload-document`, { method: "POST", body: formData });
+      const res = await fetch(`${baseUrl}/api/upload-document`, { method: "POST", body: formData, headers: authToken ? { "Authorization": `Bearer ${authToken}` } : {} });
       const body = await res.json();
       assert(res.status === 200, "Status must be 200");
       assert(!body.text.includes("# Header") && !body.text.includes("**bold**"), "Markdown tags not stripped correctly");
@@ -313,7 +351,7 @@ async function main() {
       const docxBuffer = makeZip([ { name: "word/document.xml", data: docXml } ]);
       const formData = new FormData();
       formData.append("file", new Blob([docxBuffer], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), "sample.docx");
-      const res = await fetch(`${baseUrl}/api/upload-document`, { method: "POST", body: formData });
+      const res = await fetch(`${baseUrl}/api/upload-document`, { method: "POST", body: formData, headers: authToken ? { "Authorization": `Bearer ${authToken}` } : {} });
       const body = await res.json();
       assert(res.status === 200, "Status must be 200");
       assert(body.text.includes("This is a long sample text"), "DOCX text parsing output mismatch");
@@ -650,7 +688,7 @@ async function main() {
     await runTest("T2_CP_03", "Unsupported File Extension Upload", async () => {
       const formData = new FormData();
       formData.append("file", new Blob(["This text contains more than 50 characters to bypass the short document check."], { type: "image/png" }), "file.png");
-      const res = await fetch(`${baseUrl}/api/upload-document`, { method: "POST", body: formData });
+      const res = await fetch(`${baseUrl}/api/upload-document`, { method: "POST", body: formData, headers: authToken ? { "Authorization": `Bearer ${authToken}` } : {} });
       const text = await res.text();
       assert(res.status === 400 || res.status === 500, "Status must be 400 or 500");
       assert(text.includes("不支持的文件格式"), "Error message mismatch");
@@ -660,7 +698,7 @@ async function main() {
       const largeText = "a".repeat(6 * 1024 * 1024); // 6MB
       const formData = new FormData();
       formData.append("file", new Blob([largeText], { type: "text/plain" }), "large.txt");
-      const res = await fetch(`${baseUrl}/api/upload-document`, { method: "POST", body: formData });
+      const res = await fetch(`${baseUrl}/api/upload-document`, { method: "POST", body: formData, headers: authToken ? { "Authorization": `Bearer ${authToken}` } : {} });
       assert(res.status === 400 || res.status === 500, "Status must be 400 or 500");
     });
 
@@ -687,7 +725,11 @@ async function main() {
     });
 
     await runTest("T2_SM_02", "Missing Local Directory Auto-Recovery", async () => {
+      await stopServer();
+      await new Promise((resolve) => setTimeout(resolve, 1000));
       await fs.rm(localDir, { recursive: true, force: true });
+      await startServer();
+      await registerTestUser();
       const res = await request("/api/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1155,7 +1197,7 @@ async function main() {
       const formData = new FormData();
       formData.append("file", new Blob([mdContent], { type: "text/markdown" }), "draft.md");
 
-      const uploadRes = await fetch(`${baseUrl}/api/upload-document`, { method: "POST", body: formData });
+      const uploadRes = await fetch(`${baseUrl}/api/upload-document`, { method: "POST", body: formData, headers: authToken ? { "Authorization": `Bearer ${authToken}` } : {} });
       const body = await uploadRes.json();
 
       assert(uploadRes.status === 200, "Upload failed");

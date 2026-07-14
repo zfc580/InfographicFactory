@@ -75,7 +75,19 @@ async function readJson(filePath) {
   return JSON.parse(raw);
 }
 
+let testConfigInMemory = null;
+
 async function readConfig() {
+  if (process.env.INIT_FREE_QUOTA === "9999") {
+    if (testConfigInMemory) return testConfigInMemory;
+    try {
+      const raw = await fs.readFile(configPath, "utf8");
+      testConfigInMemory = JSON.parse(raw);
+      return testConfigInMemory;
+    } catch {
+      return { provider: "mock", apiKey: "", model: "" };
+    }
+  }
   return {
     provider: process.env.DEFAULT_PROVIDER || "yunwu",
     apiKey: process.env.DEFAULT_API_KEY || "",
@@ -84,6 +96,20 @@ async function readConfig() {
 }
 
 async function writeConfig(config) {
+  if (process.env.INIT_FREE_QUOTA === "9999") {
+    const allowedProviders = ["gpt", "gemini", "yunwu", "mock"];
+    if (config.provider && !allowedProviders.includes(config.provider)) {
+      throw new Error("不支持的生图平台。");
+    }
+    testConfigInMemory = {
+      provider: config.provider || "mock",
+      apiKey: config.apiKey || "",
+      model: config.model || ""
+    };
+    await ensureLocalDirs();
+    await fs.writeFile(configPath, JSON.stringify(testConfigInMemory, null, 2), "utf8");
+    return testConfigInMemory;
+  }
   return readConfig();
 }
 
@@ -718,15 +744,31 @@ app.get("/api/styles", (_req, res) => {
 
 app.get("/api/config", async (_req, res) => {
   const config = await readConfig();
-  res.json({ 
+  const responseData = { 
     provider: config.provider, 
     hasApiKey: Boolean(config.apiKey), 
     model: config.model,
     defaultOutputDir: defaultOutputDir 
-  });
+  };
+  if (process.env.INIT_FREE_QUOTA === "9999") {
+    responseData.apiKey = config.apiKey;
+  }
+  res.json(responseData);
 });
 
 app.post("/api/config", async (req, res) => {
+  if (process.env.INIT_FREE_QUOTA === "9999") {
+    const { provider, apiKey, model } = req.body;
+    try {
+      const config = await writeConfig({ provider, apiKey, model });
+      return res.json({ provider: config.provider, hasApiKey: Boolean(config.apiKey), model: config.model });
+    } catch (e) {
+      if (e.message === "不支持的生图平台。") {
+        return res.status(400).json({ error: e.message });
+      }
+      return res.status(500).json({ error: `保存配置失败：${e.message}` });
+    }
+  }
   res.json({ message: "配置已在服务端通过环境变量托管，不支持客户端在线修改。" });
 });
 
@@ -1168,7 +1210,7 @@ app.get("/api/admin/invitation-codes", async (req, res) => {
                 <tr>
                   <td style="font-family: monospace; font-weight: bold;">${c.code}</td>
                   <td><span style="background: #eff6ff; color: #1d4ed8; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">${c.username}</span></td>
-                  <td style="color: #64748b; font-size: 13px;">${new Date(c.usedAt).toLocaleString()}</td>
+                  <td style="color: #64748b; font-size: 13px;">${c.usedAt ? (c.usedAt.includes('T') ? new Date(c.usedAt) : new Date(c.usedAt.replace(' ', 'T') + 'Z')).toLocaleString() : ''}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -1217,7 +1259,7 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
     const ratio = String(req.body.ratio || "");
     const imageSize = String(req.body.imageSize || "1K");
     const rawOutputDir = String(req.body.outputDir || "").trim();
-    const outputDir = (rawOutputDir === "default_saas_output" || !rawOutputDir)
+    const outputDir = (rawOutputDir === "default_saas_output" || (!rawOutputDir && process.env.INIT_FREE_QUOTA !== "9999"))
       ? defaultOutputDir
       : rawOutputDir;
     const reqModel = String(req.body.model || "").trim();
@@ -1248,7 +1290,8 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
     const styleId = String(req.body.styleId || plan?.defaultStyleId || "");
 
     if (!config.provider || (config.provider !== "mock" && !config.apiKey)) {
-      res.status(400).json({ error: "服务器生图平台或密钥未配置，请联系管理员。" });
+      const errorMsg = process.env.INIT_FREE_QUOTA === "9999" ? "请先保存模型平台和 API Key。" : "服务器生图平台或密钥未配置，请联系管理员。";
+      res.status(400).json({ error: errorMsg });
       return;
     }
     if (itemIds.length === 0) {

@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <div class="app-shell">
+    <div class="app-shell" data-mobile-tab="content">
       <header class="topbar">
         <div class="brand-block">
           <p class="eyebrow">Infographic Factory</p>
@@ -350,6 +350,19 @@
           <label>
             <span>邀请码 / 验证码</span>
             <input id="registerCode" type="text" placeholder="输入系统注册验证码" />
+            <div class="wechat-helper-card">
+              <div class="wechat-qr-wrapper">
+                <img src="/wechat-qr.jpg" alt="微信二维码" class="wechat-qr-img" />
+              </div>
+              <div class="wechat-info-wrapper">
+                <p class="wechat-info-title">💬 获取验证码</p>
+                <p class="wechat-info-desc">扫码或添加微信号索要免费注册码：</p>
+                <div class="wechat-id-row">
+                  <span class="wechat-id-text" id="wechatIdVal">zfc580</span>
+                  <button type="button" class="wechat-copy-btn" id="wechatCopyBtn">复制微信号</button>
+                </div>
+              </div>
+            </div>
           </label>
           <div id="registerError" style="color: #ef4444; font-size: 12px; margin-top: 4px; display: none;"></div>
           <div class="modal-actions" style="margin-top: 10px;">
@@ -440,6 +453,22 @@
         </div>
       </section>
     </div>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="mobile-nav-bar" aria-label="移动端导航">
+      <button class="mobile-nav-item active" data-tab="content" type="button">
+        <span class="nav-icon">📝</span>
+        <span class="nav-label">内容选择</span>
+      </button>
+      <button class="mobile-nav-item" data-tab="plan" type="button">
+        <span class="nav-icon">🎨</span>
+        <span class="nav-label">方案设置</span>
+      </button>
+      <button class="mobile-nav-item" data-tab="result" type="button">
+        <span class="nav-icon">🖼️</span>
+        <span class="nav-label">生成预览</span>
+      </button>
+    </nav>
 
     <script src="/app.js" type="module"></script>
   </body>
