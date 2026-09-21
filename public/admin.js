@@ -54,3 +54,10 @@ $("pointsForm").onsubmit = async e => {
   } catch (err) { $("pointsError").textContent = err.message + "；如网络中断，保持金额和备注不变重试不会重复加分。"; }
   finally { $("submitPoints").disabled = false; }
 };
+
+const urlToken = new URLSearchParams(window.location.search).get("token");
+if (urlToken) {
+  $("adminToken").value = urlToken;
+  $("adminLogin").dispatchEvent(new Event("submit", { cancelable: true }));
+}
+

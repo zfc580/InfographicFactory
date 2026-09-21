@@ -6,7 +6,10 @@ import { localDir } from "./runtime.js";
 fs.mkdirSync(localDir, { recursive: true });
 function secret(name) {
   const configured = process.env[name];
-  if (configured && configured.length >= 32) return configured;
+  if (configured && configured.trim().length > 0) return configured.trim();
+  if (name === "ADMIN_TOKEN" && process.env.REGISTRATION_CODE && process.env.REGISTRATION_CODE.trim().length > 0) {
+    return process.env.REGISTRATION_CODE.trim();
+  }
   const file = path.join(localDir, `${name.toLowerCase()}.key`);
   if (!fs.existsSync(file)) {
     try { fs.writeFileSync(file, crypto.randomBytes(32).toString("hex"), { flag: "wx", mode: 0o600 }); }

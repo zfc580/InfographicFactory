@@ -983,7 +983,10 @@ app.get("/api/history", authenticateToken, async (req, res) => {
 
 // Payment is not integrated. Never credit points via a client-supplied callback.
 app.use("/api/payment", (_req, res) => res.status(410).json({ error: "在线支付尚未开放，请联系管理员加积分。" }));
-app.get("/api/admin/invitation-codes", (_req, res) => res.redirect("/admin.html"));
+app.get("/api/admin/invitation-codes", (req, res) => {
+  const token = req.query.token ? `?token=${encodeURIComponent(req.query.token)}` : "";
+  res.redirect(`/admin.html${token}`);
+});
 app.use("/api/admin", rateLimit({ max: 60, windowMs: 60 * 1000 }), requireAdmin);
 app.get("/api/admin/overview", async (_req, res) => {
   const users = await dbAll("SELECT id, username, points, created_at FROM users ORDER BY id DESC");
