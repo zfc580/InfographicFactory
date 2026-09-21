@@ -228,13 +228,11 @@ const els = {
 
 async function getJson(url, options = {}) {
   const token = localStorage.getItem("token");
+  const headers = { ...(options.headers || {}) };
   if (token) {
-    if (!options.headers) {
-      options.headers = {};
-    }
-    options.headers["Authorization"] = `Bearer ${token}`;
+    headers["Authorization"] = `Bearer ${token}`;
   }
-  const response = await fetch(url, options);
+  let response = await fetch(url, { ...options, headers });
   
   // If unauthorized, clear local session and prompt login
   if (response.status === 401 && !url.startsWith("/api/auth/login")) {
@@ -242,9 +240,16 @@ async function getJson(url, options = {}) {
     localStorage.removeItem("username");
     localStorage.removeItem("quota");
     updateAuthUI();
-    showAuthModal();
-    const data = await response.json().catch(() => ({}));
-    throw new Error(data.error || "请先登录账户");
+    // If it is a public catalog or config endpoint, retry once anonymously
+    if (url.startsWith("/api/content-packs") || url.startsWith("/api/content-items") || url.startsWith("/api/config")) {
+      const cleanHeaders = { ...(options.headers || {}) };
+      delete cleanHeaders["Authorization"];
+      response = await fetch(url, { ...options, headers: cleanHeaders });
+    } else {
+      showAuthModal();
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || "请先登录账户");
+    }
   }
 
   const data = await response.json();

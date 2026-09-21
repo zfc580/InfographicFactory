@@ -72,7 +72,16 @@ app.use("/api", (_req, res, next) => { res.set("Cache-Control", "no-store"); nex
 const port = Number(process.env.PORT || 5173);
 
 app.use(express.json({ limit: "2mb" }));
-app.use(express.static(publicDir));
+app.use(express.static(publicDir, {
+  etag: true,
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith(".html")) {
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    } else if (filePath.endsWith(".css") || filePath.endsWith(".js")) {
+      res.setHeader("Cache-Control", "public, max-age=300, must-revalidate");
+    }
+  }
+}));
 
 async function ensureLocalDirs() {
   await fs.mkdir(localDir, { recursive: true });

@@ -54,6 +54,15 @@ export function authenticateToken(req, res, next) {
 }
 
 export function optionalAuth(req, res, next) {
-  if (!req.headers.authorization) return next();
-  return authenticateToken(req, res, next);
+  const authHeader = req.headers["authorization"];
+  const token = authHeader && authHeader.split(" ")[1];
+  if (!token) return next();
+
+  jwt.verify(token, JWT_SECRET, (err, user) => {
+    if (!err && user) {
+      req.user = user;
+    }
+    next();
+  });
 }
+
