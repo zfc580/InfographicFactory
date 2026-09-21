@@ -1,3 +1,103 @@
+import { defaultModel, imageModels, modelSizes, imagePoints } from "./image-models.js";
+import { parsePages, mergePageOutputs } from "./page-content.js";
+import { makeDownloadUrl, safeDownloadName } from "./download.js";
+
+function newPage() { return { id: crypto.randomUUID(), title: '', content: '', visualNotes: '', mode: 'pages' }; }
+function restorePageDraft() {
+  const owner = localStorage.getItem('username') || 'guest';
+  if (state.draftOwner === owner) return;
+  const guestPages = state.draftOwner === 'guest' && owner !== 'guest' && state.pageDrafts.some(p=>p.title || p.content) ? state.pageDrafts : null;
+  state.draftOwner = owner; state.pageDrafts = [newPage()]; state.activePage = 0;
+  state.autoModules = []; state.customModules = []; state.generatedOutputs = []; state.filePagesImported = false;
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(`page-draft:${owner}`) || 'null');
+    if (draft?.pages?.length > 0 && draft.pages.length <= 50 && draft.pages.every(p => typeof p.id === 'string' && typeof p.title === 'string' && typeof p.content === 'string')) {
+      state.pageDrafts = draft.pages; state.activePage = draft.activePage || 0;
+    }
+  } catch { /* A malformed session draft must not prevent startup. */ }
+  if (guestPages) state.pageDrafts = guestPages;
+  return true;
+}
+function replacePages(pages) {
+  if (state.pageDrafts.some(p => p.title || p.content || p.visualNotes) && !confirm('导入将替换当前页面内容。是否继续？')) return false;
+  state.pageDrafts = pages; state.activePage = 0;
+  updateCustomWorkspace(); return true;
+}
+function setCustomMode(mode) {
+  if (state.isGenerating || mode === state.customMode) return;
+  if (state.customMode === 'auto') state.autoModules = state.customModules;
+  state.customMode = mode;
+  state.customModules = mode === 'pages' ? state.pageDrafts : state.autoModules;
+  state.selectedCustomModuleIds = new Set(state.customModules.map(p => p.id));
+  updateCustomWorkspace();
+  if (mode === 'auto') renderCustomModules();
+}
+function pageCost() { return imagePoints(state.selectedModel, state.selectedImageSize); }
+function updateSeriesActions() {
+  const all = document.querySelector('#generateSeries'), one = document.querySelector('#generateCurrent');
+  if (!all) return;
+  const autoButton = document.querySelector('#generateAuto');
+  autoButton.hidden = state.customMode !== 'auto'; autoButton.disabled = !canGenerate();
+  autoButton.textContent = `生成已选 ${estimateOutputCount()} 张 · ${estimateOutputCount() * pageCost()} 积分`;
+  all.hidden = state.customMode !== 'pages'; one.hidden = state.customMode !== 'pages';
+  const p = state.pageDrafts[state.activePage], count = state.pageDrafts.length;
+  const ready = state.activeSourceTab === 'custom' && state.customMode === 'pages';
+  all.textContent = `生成整套 ${count} 张 · ${count * pageCost()} 积分`;
+  one.textContent = `仅生成当前页 · ${pageCost()} 积分`;
+  all.disabled = !ready || state.isGenerating || state.pageDrafts.some(p => !p.title.trim() || !p.content.trim()) || !state.config.hasApiKey && state.config.provider !== 'mock';
+  one.disabled = !ready || state.isGenerating || !p?.title.trim() || !p?.content.trim();
+  document.querySelector('#seriesCost').textContent = state.isGenerating ? '正在生成，请保持页面打开…' : '未生成成功的图片退还积分';
+  document.querySelectorAll('#customContentPane input, #customContentPane textarea, #customContentPane button, #pageOutline button').forEach(el => { if (state.isGenerating) el.dataset.generationLocked = 'true'; else if (el.dataset.generationLocked) { el.disabled = false; delete el.dataset.generationLocked; } if (state.isGenerating) el.disabled = true; });
+}
+function updateCustomWorkspace(fillEditor = true) {
+  const custom = state.activeSourceTab === 'custom', pages = state.customMode === 'pages';
+  document.querySelector('#customTitle').textContent = pages ? '编辑页面内容' : '自定义内容';
+  document.querySelector('#bulkPages').hidden = !pages;
+  els.customItemCount.hidden = pages;
+  document.querySelector('#pageOutline').hidden = !custom || !pages;
+  document.querySelector('#seriesActions').hidden = !custom;
+  document.querySelector('.app-shell').classList.toggle('is-series', custom && pages);
+  for (const [id, selected] of [['sourceText',state.inputSource === 'text'],['sourceFile',state.inputSource === 'file'],['modeAuto',!pages],['modePages',pages]]) document.getElementById(id).setAttribute('aria-pressed', String(selected));
+  document.querySelector('#fileSourcePanel').hidden = state.inputSource !== 'file';
+  document.querySelector('#autoTextPanel').hidden = pages || state.inputSource !== 'text';
+  document.querySelector('#pageEditor').hidden = !pages || state.inputSource === 'file' && !state.filePagesImported;
+  document.querySelector('#pageCountLabel').hidden = !pages;
+  els.customModuleList.hidden = pages;
+  document.querySelector('#modeDescription').textContent = pages ? '每页对应一张图片，不再拆分' : '500 字以内生成一张视觉摘要';
+  if (pages) {
+    state.customModules = state.pageDrafts;
+    state.selectedCustomModuleIds = new Set(state.pageDrafts.map(p => p.id));
+    state.activePage = Math.max(0, Math.min(state.activePage, state.pageDrafts.length - 1));
+    const current = state.pageDrafts[state.activePage];
+    try { sessionStorage.setItem(`page-draft:${state.draftOwner || 'guest'}`, JSON.stringify({pages:state.pageDrafts,activePage:state.activePage})); } catch { /* Editing remains available when storage is full. */ }
+    document.querySelector('#pageCount').value = state.pageDrafts.length;
+    document.querySelector('#outlineCount').textContent = `${state.pageDrafts.length} 张`;
+    els.customItemCount.textContent = `${state.pageDrafts.length} 张图`;
+    document.querySelector('#editingPageLabel').textContent = `第 ${state.activePage + 1} 张 / 共 ${state.pageDrafts.length} 张`;
+    const list = document.querySelector('#pageList'); list.replaceChildren();
+    state.pageDrafts.forEach((p, i) => {
+      const button = document.createElement('button'); button.type = 'button';
+      button.className = 'page-list-item'; button.setAttribute('aria-current', String(i === state.activePage));
+      button.innerHTML = `<span class="page-number">${String(i+1).padStart(2,'0')}</span><span><strong>${escapeHtml(p.title || '未命名图片')}</strong><small>${p.content.trim() ? `${Array.from(p.content.replace(/\s/gu,'')).length} 字 · 已填写` : '待填写内容'}</small></span>`;
+      button.addEventListener('click', () => {state.activePage = i; updateCustomWorkspace();}); list.append(button);
+    });
+    if (fillEditor) { document.querySelector('#pageTitle').value = current.title; document.querySelector('#pageBody').value = current.content; document.querySelector('#pageVisual').value = current.visualNotes || ''; }
+    document.querySelector('#pageWordCount').textContent = `${Array.from(current.content.replace(/\s/gu,'')).length} 字${current.content.length > 500 ? ' · 内容较多，建议精简后生成' : ''}`;
+    document.querySelector('#pageUp').disabled = state.activePage === 0;
+    document.querySelector('#pageDown').disabled = state.activePage === state.pageDrafts.length - 1;
+    document.querySelector('#pageDelete').disabled = state.pageDrafts.length === 1;
+    document.querySelector('#addPage').disabled = state.pageDrafts.length >= 50;
+  }
+  const select = document.querySelector('#compactStyleSelect');
+  if (select.options.length !== state.styles.length) select.replaceChildren(...state.styles.map(style => new Option(style.name, style.id)));
+  select.value = state.selectedStyleId;
+  document.querySelector('#seriesModel').value = state.selectedModel;
+  document.querySelector('#seriesRatio').value = state.selectedRatio;
+  const sizes = document.querySelector('#seriesSize');
+  sizes.replaceChildren(...modelSizes(state.selectedModel).map(v=>new Option(v,v)));
+  sizes.value = state.selectedImageSize;
+  updateSelectionCount();
+}
 function logToServer(message) {
   fetch("/api/log", {
     method: "POST",
@@ -40,9 +140,15 @@ const state = {
   isGenerating: false,
   activeSourceTab: "preset",
   customModules: [],
+  customMode: "pages",
+  inputSource: "text",
+  filePagesImported: false,
+  pageDrafts: [{id: crypto.randomUUID(), title: "", content: "", visualNotes: "", mode: "pages"}],
+  activePage: 0,
+  autoModules: [],
   selectedCustomModuleIds: new Set(),
   models: [],
-  selectedModel: ""
+  selectedModel: defaultModel
 };
 
 const els = {
@@ -78,7 +184,6 @@ const els = {
   searchButton: document.querySelector("#searchButton"),
   subjectFilter: document.querySelector("#subjectFilter"),
   gradeFilter: document.querySelector("#gradeFilter"),
-  generatedFilter: document.querySelector("#generatedFilter"),
   itemList: document.querySelector("#itemList"),
   runSummary: document.querySelector("#runSummary"),
   styleGrid: document.querySelector("#styleGrid"),
@@ -132,7 +237,7 @@ async function getJson(url, options = {}) {
   const response = await fetch(url, options);
   
   // If unauthorized, clear local session and prompt login
-  if (response.status === 401 || response.status === 403) {
+  if (response.status === 401 && !url.startsWith("/api/auth/login")) {
     localStorage.removeItem("token");
     localStorage.removeItem("username");
     localStorage.removeItem("quota");
@@ -217,7 +322,7 @@ function updateConfigStatus() {
     if (savedModel === "gpt-image2") {
       savedModel = "gpt-image-2";
     }
-    const isPreset = ["dall-e-3", "gpt-image-2", "flux", "wanx-v1"].includes(savedModel);
+    const isPreset = ["dall-e-3", defaultModel, "gpt-image-2", "flux", "wanx-v1"].includes(savedModel);
     if (isPreset) {
       els.modelSelect.value = savedModel;
       els.customModelLabel.style.display = "none";
@@ -235,7 +340,10 @@ function updateConfigStatus() {
 }
 
 function setSourceTab(tabName) {
+  if (state.isGenerating) return;
   state.activeSourceTab = tabName;
+  document.querySelector(".app-shell").classList.toggle("is-custom", tabName === "custom");
+  updateCustomWorkspace();
   const isPreset = tabName === "preset";
   els.presetContentTab.classList.toggle("active", isPreset);
   els.customContentTab.classList.toggle("active", !isPreset);
@@ -333,7 +441,7 @@ function renderContentPackSelect() {
   const pack = activePack();
   els.packMeta.textContent = pack ? `${pack.itemCount} 条内容` : "等待加载";
   els.packDescription.textContent = pack
-    ? `${pack.description} 当前共有 ${pack.itemCount} 条内容，已生成 ${pack.generatedCount || 0} 条。`
+    ? `${pack.description} 当前共有 ${pack.itemCount} 条内容。`
     : "选择一个内置资料库后，下方会显示对应的生成方案。";
   updateOverviewStats();
 }
@@ -376,16 +484,13 @@ function filterItems() {
   const keyword = els.searchInput.value.trim().toLowerCase();
   const subject = els.subjectFilter.value;
   const grade = els.gradeFilter.value;
-  const generated = els.generatedFilter.value;
+
 
   state.filteredItems = state.items.filter((item) => {
     const matchesKeyword = !keyword || String(item.searchText || "").toLowerCase().includes(keyword);
     const matchesSubject = subject === "all" || item.subject === subject;
     const matchesGrade = grade === "all" || item.grade === grade;
-    const matchesGenerated = generated === "all"
-      || generated === "generated" && item.generated
-      || generated === "ungenerated" && !item.generated;
-    return matchesKeyword && matchesSubject && matchesGrade && matchesGenerated;
+    return matchesKeyword && matchesSubject && matchesGrade;
   });
   renderItems();
 }
@@ -423,9 +528,9 @@ function renderItems() {
     body.innerHTML = `
       <div class="item-row-title">
         <span>${item.sequence}. ${escapeHtml(item.title)}</span>
-        <em>${item.generated ? "已生成" : "未生成"}</em>
+
       </div>
-      <div class="item-row-meta">${escapeHtml(item.subtitle || "")} · ${escapeHtml((item.tags || []).slice(0, 4).join(" / "))}</div>
+      <div class="item-row-meta">${escapeHtml(item.subtitle || "")} · ${escapeHtml((item.tags || []).filter(tag => !String(item.subtitle).includes(tag)).join(" / "))}</div>
       <p>${escapeHtml(item.previewText || "")}</p>
     `;
     label.append(input, body);
@@ -440,6 +545,7 @@ function renderStyles() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = `style-card ${style.id === state.selectedStyleId ? "active" : ""}`;
+    button.setAttribute("aria-pressed", String(style.id === state.selectedStyleId));
     button.innerHTML = `
       <div class="style-preview" style="background: ${style.preview.background}">
         <span>${escapeHtml(style.preview.label)}</span>
@@ -480,7 +586,7 @@ function renderRatios() {
 
 function renderImageSizes() {
   els.imageSizeGroup.innerHTML = "";
-  for (const size of state.imageSizes) {
+  for (const size of state.imageSizes.filter(size => modelSizes(state.selectedModel).includes(size.value))) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = `resolution-button ${size.value === state.selectedImageSize ? "active" : ""}`;
@@ -509,6 +615,8 @@ function renderModels() {
     button.setAttribute("aria-checked", String(model.value === state.selectedModel));
     button.addEventListener("click", () => {
       state.selectedModel = model.value;
+      if (!modelSizes(state.selectedModel).includes(state.selectedImageSize)) state.selectedImageSize = "1K";
+      renderImageSizes();
       renderModels();
       updateRunSummary();
       updateGenerateButtons();
@@ -521,8 +629,9 @@ function showImagePreview(url, title) {
   if (!els.lightboxModal) return;
   els.lightboxImage.src = url;
   els.lightboxCaption.textContent = title || "图片预览";
-  els.lightboxDownloadLink.href = url;
-  els.lightboxDownloadLink.setAttribute("download", title ? `${title}.png` : "infographic.png");
+  const fileName = safeDownloadName(title);
+  els.lightboxDownloadLink.href = makeDownloadUrl(url, fileName);
+  els.lightboxDownloadLink.setAttribute("download", fileName);
   els.lightboxModal.hidden = false;
 }
 
@@ -594,8 +703,9 @@ async function openHistory() {
       });
 
       const downloadBtn = document.createElement("a");
-      downloadBtn.href = item.previewUrl;
-      downloadBtn.download = item.fileName;
+      const fileName = safeDownloadName(item.fileName || item.itemTitle);
+      downloadBtn.href = makeDownloadUrl(item.previewUrl, fileName);
+      downloadBtn.download = fileName;
       downloadBtn.className = "primary-button compact";
       downloadBtn.style.flex = "1";
       downloadBtn.style.minHeight = "28px";
@@ -622,6 +732,7 @@ async function openHistory() {
 }
 
 function renderPreview() {
+  document.querySelector(".app-shell").classList.toggle("has-results", state.generatedOutputs.length > 0);
   els.previewGrid.innerHTML = "";
   els.previewStatus.textContent = state.generatedOutputs.length > 0 ? `${state.generatedOutputs.length} 张图片` : "等待生成";
   updateOverviewStats();
@@ -699,7 +810,8 @@ function getMissingRequirements() {
   const isCustom = state.activeSourceTab === "custom";
   if (state.isGenerating) missing.push("当前正在生成，请等待完成");
   if (isCustom) {
-    if (state.selectedCustomModuleIds.size === 0) missing.push("请先上传文件或输入内容并拆分，然后勾选模块");
+    if (state.selectedCustomModuleIds.size === 0) missing.push("请填写图片内容，或切换自动整理导入原文");
+    if (state.customModules.some(m => state.selectedCustomModuleIds.has(m.id) && (!m.title.trim() || !m.content.trim()))) missing.push("补全已选图片的标题和正文");
     // In custom mode, plan is auto-assigned; only check it exists in generationPlans
     const customPlan = state.generationPlans.find((p) => p.id === "custom_single_page");
     if (!customPlan) missing.push("自定义生成方案未加载，请刷新页面");
@@ -728,26 +840,14 @@ function updateGenerateButtons() {
   els.generateHint.classList.toggle("ready", enabled);
   
   if (enabled) {
-    let pointsPerImage = 1;
-    if (state.selectedModel === "z-image-turbo" || state.selectedModel === "z-image") {
-      if (state.selectedImageSize === "512") {
-        pointsPerImage = 1;
-      } else {
-        pointsPerImage = 2;
-      }
-    } else if (state.selectedModel === "dall-e-3" || state.selectedModel === "gpt-image-2") {
-      if (state.selectedImageSize === "512") {
-        pointsPerImage = 5;
-      } else {
-        pointsPerImage = 10;
-      }
-    }
+    const pointsPerImage = pageCost();
     const totalPoints = estimateOutputCount() * pointsPerImage;
     els.generateHint.textContent = `已满足生成条件，本次任务预计消耗 ${totalPoints} 积分（单张 ${pointsPerImage} 积分）。`;
   } else {
     els.generateHint.textContent = `还需要：${missing.join("、")}`;
   }
   
+  updateSeriesActions();
   els.generateButton.title = enabled ? "" : missing.join("、");
   els.generateTopButton.title = enabled ? "" : missing.join("、");
 }
@@ -828,21 +928,25 @@ function setSelection(items) {
   updateSelectionCount();
 }
 
-async function generate() {
+async function generate(onlyPageId = null) {
+  if (typeof onlyPageId !== "string") onlyPageId = null;
   if (!localStorage.getItem("token")) {
     showAuthModal();
     logMessage("请先登录账户再开始批量生成项目图片。");
     showNotification("请先登录账户");
     return;
   }
+  if (onlyPageId) state.selectedCustomModuleIds = new Set([onlyPageId]);
   if (!canGenerate()) {
     logMessage("请确认已选择内容包、生成方案、内容、风格、图片比例、分辨率、输出目录。");
+    if (onlyPageId) {state.selectedCustomModuleIds = new Set(state.pageDrafts.map(p => p.id));updateSelectionCount();}
     return;
   }
 
   state.isGenerating = true;
+  renderCustomWarnings([]);
   if (typeof switchToMobileTab === "function") switchToMobileTab("result");
-  state.generatedOutputs = [];
+  if (state.activeSourceTab !== "custom") state.generatedOutputs = [];
   renderPreview();
   els.previewStatus.textContent = "生成中";
   updateGenerateButtons();
@@ -852,9 +956,10 @@ async function generate() {
   const contentPackId = state.activeSourceTab === "custom" ? "custom" : state.activeContentPackId;
   const estimatedTotal = estimateOutputCount();
   setProgress(0, estimatedTotal, "生成中");
-  logMessage("正在按内容包、生成方案和风格包组装 Prompt...");
+  logMessage("正在准备画面内容，生成需要一些时间，请保持页面打开…");
 
   try {
+    if (contentPackId === "custom") await syncCustomItemsToServer();
     const result = await getJson("/api/generate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -869,7 +974,7 @@ async function generate() {
         model: state.selectedModel
       })
     });
-    state.generatedOutputs = result.outputs || [];
+    state.generatedOutputs = contentPackId === "custom" ? mergePageOutputs(state.generatedOutputs, result.outputs || [], state.customModules.map(m => m.id)) : (result.outputs || []);
     renderPreview();
     await loadItems();
     
@@ -878,22 +983,19 @@ async function generate() {
       updateAuthUI();
     }
     
-    setProgress(result.total, result.total, "已完成");
-    logMessage([
-      `生成完成：${result.itemTotal} 条内容，共 ${result.total} 张图片`,
-      `内容包：${result.contentPackName}`,
-      `生成方案：${result.planName}`,
-      `输出目录：${result.outputDir}`,
-      `风格包：${result.styleId}`,
-      `图片比例：${result.ratio}`,
-      `图片分辨率：${result.imageSize}`,
-      "Prompt 已保存到 .local/runs/latest-prompts.json"
-    ].join("\n"));
+    setProgress(result.total, estimatedTotal, result.error ? "部分完成" : "已完成");
+    logMessage(result.error || `已完成 ${result.total} 张图片。点击图片放大预览或下载，也可在历史记录中查看。`);
+    if (result.error) renderCustomWarnings([result.error]);
+    if (contentPackId === "custom") document.querySelector(".result-column").scrollIntoView({behavior:"smooth", block:"start"});
   } catch (error) {
     setProgress(0, estimatedTotal, "失败");
     logMessage(error.message);
+    if (contentPackId === 'custom') renderCustomWarnings([error.message]);
   } finally {
+    await refreshUserProfile();
     state.isGenerating = false;
+    if (state.customMode === "pages") state.selectedCustomModuleIds = new Set(state.pageDrafts.map(p => p.id));
+    updateCustomWorkspace(false);
     updateSelectionCount();
   }
 }
@@ -903,24 +1005,26 @@ function renderCustomWarnings(warnings) {
 }
 
 function renderCustomModules() {
+  if (state.customMode === "pages") { updateCustomWorkspace(); return; }
   const modules = state.customModules;
   els.customModuleList.innerHTML = "";
-  els.customItemCount.textContent = `${modules.length} 个模块`;
+  els.customItemCount.textContent = `${modules.length} 张图`;
 
   if (modules.length === 0) {
-    els.customModuleList.innerHTML = '<div class="list-empty">上传文件或输入内容后，拆分结果会显示在这里</div>';
+    els.customModuleList.innerHTML = '<div class="list-empty">上传文件或输入内容后，待生成的图文内容会显示在这里</div>';
     updateSelectionCount();
     return;
   }
 
   const fragment = document.createDocumentFragment();
   for (const mod of modules) {
-    const label = document.createElement("label");
+    const label = document.createElement("div");
     label.className = "custom-module-card";
 
     const input = document.createElement("input");
     input.type = "checkbox";
     input.checked = state.selectedCustomModuleIds.has(mod.id);
+    input.setAttribute("aria-label", `选择 ${mod.title}`);
     input.addEventListener("change", () => {
       if (input.checked) state.selectedCustomModuleIds.add(mod.id);
       else state.selectedCustomModuleIds.delete(mod.id);
@@ -937,25 +1041,21 @@ function renderCustomModules() {
 
     const meta = document.createElement("span");
     meta.className = "custom-module-meta";
-    meta.textContent = `${mod.charCount} 字`;
+    meta.textContent = `${mod.charCount} 字原文 · 1 张图`;
 
     label.append(input, body, meta);
     fragment.append(label);
   }
   els.customModuleList.append(fragment);
 
-  if (state.selectedCustomModuleIds.size === 0) {
-    for (const mod of modules) state.selectedCustomModuleIds.add(mod.id);
-    renderCustomModules();
-    return;
-  }
   els.customItemCount.textContent = `${state.selectedCustomModuleIds.size} / ${modules.length} 已选`;
   updateSelectionCount();
 }
 
 function getFileExt(fileName) {
-  const dot = fileName.lastIndexOf(".");
-  return dot >= 0 ? fileName.slice(dot).toLowerCase() : "";
+  const safeName = String(fileName ?? "");
+  const dot = safeName.lastIndexOf(".");
+  return dot >= 0 ? safeName.slice(dot).toLowerCase() : "";
 }
 
 async function uploadFile(file) {
@@ -981,6 +1081,7 @@ async function uploadFile(file) {
   try {
     const formData = new FormData();
     formData.append("file", file);
+    formData.append("mode", state.customMode);
     const headers = {};
     const token = localStorage.getItem("token");
     if (token) {
@@ -994,11 +1095,19 @@ async function uploadFile(file) {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "上传失败");
 
+    if (state.customMode === "pages") {
+      const pages = parsePages(data.text);
+      if (!replacePages(pages)) return;
+      state.filePagesImported = true;
+      updateCustomWorkspace();
+      els.uploadStatus.textContent = `已导入 ${file.name}，共 ${pages.length} 页，可逐页编辑。`;
+      return;
+    }
     state.customModules = data.modules || [];
-    state.selectedCustomModuleIds.clear();
+    state.selectedCustomModuleIds = new Set(state.customModules.map(m => m.id));
     renderCustomWarnings(data.warnings || []);
     renderCustomModules();
-    els.uploadStatus.textContent = `已解析：${file.name}，拆分为 ${state.customModules.length} 个模块`;
+    els.uploadStatus.textContent = `已解析：${file.name}，整理为 ${state.customModules.length} 张图`;
     els.uploadStatus.className = "upload-status success";
 
     await syncCustomItemsToServer();
@@ -1019,7 +1128,8 @@ async function parseTextInput() {
   }
 
   els.parseTextButton.disabled = true;
-  els.parseTextButton.textContent = "解析中...";
+  els.customTextarea.readOnly = true;
+  els.parseTextButton.textContent = "整理中…";
 
   try {
     const headers = { "Content-Type": "application/json" };
@@ -1037,12 +1147,12 @@ async function parseTextInput() {
     if (!response.ok) throw new Error(data.error || "解析失败");
 
     state.customModules = data.modules || [];
-    state.selectedCustomModuleIds.clear();
+    state.selectedCustomModuleIds = new Set(state.customModules.map(m => m.id));
     renderCustomWarnings(data.warnings || []);
     renderCustomModules();
 
     if (state.customModules.length === 0) {
-      els.parseTextButton.textContent = "解析并拆分";
+      els.parseTextButton.textContent = "整理成图";
       els.parseTextButton.disabled = false;
       return;
     }
@@ -1050,7 +1160,8 @@ async function parseTextInput() {
   } catch (error) {
     els.customWarnings.innerHTML = `<div class="custom-warning-item">${escapeHtml(error.message)}</div>`;
   } finally {
-    els.parseTextButton.textContent = "解析并拆分";
+    els.customTextarea.readOnly = false;
+    els.parseTextButton.textContent = "整理成图";
     els.parseTextButton.disabled = false;
   }
 }
@@ -1071,6 +1182,7 @@ async function syncCustomItemsToServer() {
     previewText: mod.content.slice(0, 200),
     fields: {
       body: mod.content,
+      visualNotes: mod.visualNotes || "",
       example: "",
       steps: [],
       answer: "",
@@ -1078,7 +1190,7 @@ async function syncCustomItemsToServer() {
       mnemonic: "",
       practice: []
     },
-    source: mod
+    source: { ...mod, mode: state.customMode, pageNumber: idx + 1, pageCount: state.customModules.length }
   }));
 
   const headers = { "Content-Type": "application/json" };
@@ -1087,11 +1199,12 @@ async function syncCustomItemsToServer() {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  await fetch("/api/custom-items", {
+  const response = await fetch("/api/custom-items", {
     method: "POST",
     headers: headers,
     body: JSON.stringify({ items })
   });
+  if (!response.ok) { const data = await response.json(); throw new Error(data.error || "保存内容失败"); }
 }
 
 // --- Auth Subsystem ---
@@ -1120,6 +1233,7 @@ function hideAuthModal() {
 }
 
 function updateAuthUI() {
+  const changedOwner = restorePageDraft();
   const token = localStorage.getItem("token");
   const username = localStorage.getItem("username");
   const quota = localStorage.getItem("quota");
@@ -1138,6 +1252,7 @@ function updateAuthUI() {
     if (loginBtn) loginBtn.style.display = "inline-flex";
     if (userInfoDiv) userInfoDiv.style.display = "none";
   }
+  if (changedOwner && state.activeSourceTab === 'custom' && state.styles.length) {updateCustomWorkspace();renderPreview();}
   updateGenerateButtons();
 }
 
@@ -1179,6 +1294,8 @@ function setupAuthEvents() {
       updateAuthUI();
       // Reset custom list state
       state.customModules = [];
+      state.pageDrafts = [newPage()]; state.activePage = 0; state.autoModules = []; state.generatedOutputs = [];
+      renderPreview();
       renderCustomModules();
       showNotification("已安全退出登录");
     });
@@ -1211,7 +1328,7 @@ function setupAuthEvents() {
   if (submitLoginBtn) {
     submitLoginBtn.addEventListener("click", async () => {
       const u = document.getElementById("loginUsername").value.trim();
-      const p = document.getElementById("loginPassword").value.trim();
+      const p = document.getElementById("loginPassword").value;
       const errDiv = document.getElementById("loginError");
 
       if (!u || !p) {
@@ -1251,8 +1368,8 @@ function setupAuthEvents() {
   if (submitRegisterBtn) {
     submitRegisterBtn.addEventListener("click", async () => {
       const u = document.getElementById("registerUsername").value.trim();
-      const p = document.getElementById("registerPassword").value.trim();
-      const pc = document.getElementById("registerPasswordConfirm").value.trim();
+      const p = document.getElementById("registerPassword").value;
+      const pc = document.getElementById("registerPasswordConfirm").value;
       const errDiv = document.getElementById("registerError");
 
       if (!u || !p) {
@@ -1280,7 +1397,7 @@ function setupAuthEvents() {
         localStorage.setItem("quota", res.quota);
         updateAuthUI();
         hideAuthModal();
-        showNotification("注册成功！已为您赠送免费额度。");
+        showNotification("注册成功！100积分已到账。");
         document.getElementById("registerUsername").value = "";
         document.getElementById("registerPassword").value = "";
         document.getElementById("registerPasswordConfirm").value = "";
@@ -1502,15 +1619,12 @@ async function init() {
 
   if (state.config.provider === "evolink" || state.config.provider === "z-image-turbo") {
     if (els.modelSection) els.modelSection.style.display = "block";
-    state.models = [
-      { value: "z-image-turbo", label: "Z Image Turbo", description: "极速生成 · 高清画质 (消耗 1 ~ 2 积分 / 张)" },
-      { value: "gpt-image-2", label: "GPT Image 2", description: "复杂语义 · 顶级拟真 (消耗 5 ~ 10 积分 / 张)" }
-    ];
-    state.selectedModel = state.config.model || "z-image-turbo";
+    state.models = imageModels;
+    state.selectedModel = defaultModel;
     renderModels();
   } else {
     if (els.modelSection) els.modelSection.style.display = "none";
-    state.selectedModel = "";
+    state.selectedModel = defaultModel;
   }
 
   renderContentPackSelect();
@@ -1539,7 +1653,7 @@ els.providerSelect.addEventListener("change", () => {
     if (savedModel === "gpt-image2") {
       savedModel = "gpt-image-2";
     }
-    const isPreset = ["dall-e-3", "gpt-image-2", "flux", "wanx-v1"].includes(savedModel);
+    const isPreset = ["dall-e-3", defaultModel, "gpt-image-2", "flux", "wanx-v1"].includes(savedModel);
     if (isPreset) {
       els.modelSelect.value = savedModel;
       els.customModelLabel.style.display = "none";
@@ -1561,6 +1675,42 @@ els.apiKeyInput.addEventListener("input", updateGenerateButtons);
 els.outputDirInput.addEventListener("input", updateGenerateButtons);
 els.presetContentTab.addEventListener("click", () => setSourceTab("preset"));
 els.customContentTab.addEventListener("click", () => setSourceTab("custom"));
+document.querySelector('#sourceText').addEventListener('click', () => { state.inputSource = 'text'; updateCustomWorkspace(); });
+document.querySelector('#sourceFile').addEventListener('click', () => { state.inputSource = 'file'; updateCustomWorkspace(); });
+document.querySelector('#modeAuto').addEventListener('click', () => setCustomMode('auto'));
+document.querySelector('#modePages').addEventListener('click', () => setCustomMode('pages'));
+document.querySelector('#compactStyleSelect').addEventListener('change', e => { state.selectedStyleId = e.target.value; renderStyles(); updateSelectionCount(); });
+document.querySelector('#seriesModel').addEventListener('change', e => {state.selectedModel=e.target.value;if(!modelSizes(state.selectedModel).includes(state.selectedImageSize))state.selectedImageSize='1K';renderModels();renderImageSizes();updateCustomWorkspace(false);});
+document.querySelector('#seriesRatio').addEventListener('change', e => {state.selectedRatio=e.target.value;renderRatios();updateSelectionCount();});
+document.querySelector('#seriesSize').addEventListener('change', e => {state.selectedImageSize=e.target.value;renderImageSizes();updateSelectionCount();});
+document.querySelector('#pageCount').addEventListener('change', e => {
+  const count = Number(e.target.value), old = state.pageDrafts.length;
+  if (!Number.isInteger(count) || count < 1 || count > 50) { e.target.value = old; showNotification('图片数量请输入1—50的整数'); return; }
+  if (count < old && state.pageDrafts.slice(count).some(p => p.title || p.content || p.visualNotes) && !confirm(`将移除最后 ${old-count} 页及其编辑内容，是否继续？`)) {e.target.value=old;return;}
+  state.pageDrafts = state.pageDrafts.slice(0,count);
+  while(state.pageDrafts.length < count) state.pageDrafts.push(newPage());
+  updateCustomWorkspace();
+});
+document.querySelector('#addPage').addEventListener('click', () => { if(state.pageDrafts.length < 50) {state.pageDrafts.push(newPage());state.activePage=state.pageDrafts.length-1;updateCustomWorkspace();} });
+document.querySelector('#pageDelete').addEventListener('click', () => {
+  const p = state.pageDrafts[state.activePage];
+  if (state.pageDrafts.length < 2 || (p.title || p.content || p.visualNotes) && !confirm('删除这一页及其编辑内容？其他页不会改变。')) return;
+  state.pageDrafts.splice(state.activePage,1);updateCustomWorkspace();
+});
+for(const [id,delta] of [['pageUp',-1],['pageDown',1]]) document.getElementById(id).addEventListener('click', () => {
+  const next = state.activePage+delta;if(next<0 || next>=state.pageDrafts.length)return;
+  [state.pageDrafts[next],state.pageDrafts[state.activePage]]=[state.pageDrafts[state.activePage],state.pageDrafts[next]];state.activePage=next;updateCustomWorkspace();
+  state.generatedOutputs=mergePageOutputs(state.generatedOutputs,[],state.pageDrafts.map(p=>p.id));renderPreview();
+});
+for(const [id,key] of [['pageTitle','title'],['pageBody','content'],['pageVisual','visualNotes']]) document.getElementById(id).addEventListener('input', e => {state.pageDrafts[state.activePage][key]=e.target.value;updateCustomWorkspace(false);});
+document.querySelector('#bulkPages').addEventListener('click', () => document.querySelector('#bulkDialog').showModal());
+document.querySelector('#importPages').addEventListener('click', () => {
+  try { const pages=parsePages(document.querySelector('#bulkText').value); if(replacePages(pages)) {state.inputSource='text';updateCustomWorkspace();document.querySelector('#bulkDialog').close();} }
+  catch(e) {document.querySelector('#bulkStatus').textContent=e.message;}
+});
+document.querySelector('#generateSeries').addEventListener('click', () => {state.selectedCustomModuleIds=new Set(state.pageDrafts.map(p=>p.id));generate();});
+document.querySelector('#generateCurrent').addEventListener('click', () => generate(state.pageDrafts[state.activePage].id));
+document.querySelector('#generateAuto').addEventListener('click', () => generate());
 els.contentPackSelect.addEventListener("change", () => {
   logToServer(`contentPackSelect change triggered: val=${els.contentPackSelect.value}`);
   setContentPack(els.contentPackSelect.value).catch((error) => {
@@ -1569,6 +1719,13 @@ els.contentPackSelect.addEventListener("change", () => {
   });
 });
 els.searchButton.addEventListener("click", filterItems);
+els.searchInput.addEventListener("input", filterItems);
+document.querySelector('#topicShortcuts').addEventListener('click', e => {
+  const button=e.target.closest('button[data-topic]'); if(!button)return;
+  els.searchInput.value=button.dataset.topic;filterItems();
+});
+document.querySelector('#selectVisible').addEventListener('click',()=>{state.filteredItems.forEach(item=>state.selectedItemIds.add(item.id));renderItems();updateSelectionCount();});
+document.querySelector('#clearSelected').addEventListener('click',()=>{state.selectedItemIds.clear();renderItems();updateSelectionCount();});
 els.searchInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter") {
     event.preventDefault();
@@ -1647,3 +1804,19 @@ function setupMobileNav() {
     });
   });
 }
+
+// Refresh balances after an administrator adds points, without requiring sign-out.
+window.addEventListener("focus", () => refreshUserProfile());
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshUserProfile(); });
+setInterval(() => { if (!document.hidden) refreshUserProfile(); }, 15000);
+els.customTextarea.addEventListener("input", () => {
+  if (state.customMode !== "auto") return;
+  if (state.customModules.length) {
+    state.customModules = [];
+    state.selectedCustomModuleIds.clear();
+    renderCustomModules();
+    renderCustomWarnings(["内容已更新，请重新整理成图。"]);
+  }
+  const count = Array.from(els.customTextarea.value.replace(/\s/gu, "")).length;
+  document.getElementById("sourceCharCount").textContent = `${count} 字 · ${count <= 500 ? "单张视觉摘要" : "按主题整理"}`;
+});

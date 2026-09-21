@@ -1,17 +1,26 @@
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
+import { scrypt as scryptCallback, randomBytes, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import { jwtSecret } from "./security.js";
+const scrypt = promisify(scryptCallback);
 
-const JWT_SECRET = process.env.JWT_SECRET || "default_local_secret_key_123456";
+const JWT_SECRET = jwtSecret;
 
 // Hash password with bcryptjs (pure JS version, safe for all platforms)
 export async function hashPassword(password) {
-  const salt = await bcrypt.genSalt(10);
-  return bcrypt.hash(password, salt);
+  const salt = randomBytes(16).toString("hex");
+  const hash = await scrypt(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 });
+  return `scrypt$${salt}$${hash.toString("hex")}`;
 }
 
 // Compare plain text password with hashed password
 export async function comparePassword(password, hash) {
-  return bcrypt.compare(password, hash);
+  if (!hash.startsWith("scrypt$")) return bcrypt.compare(password, hash);
+  const [, salt, expected] = hash.split("$");
+  const actual = await scrypt(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 });
+  const stored = Buffer.from(expected, "hex");
+  return stored.length === actual.length && timingSafeEqual(stored, actual);
 }
 
 // Generate JWT access token for a user session
@@ -36,10 +45,15 @@ export function authenticateToken(req, res, next) {
   jwt.verify(token, JWT_SECRET, (err, user) => {
     if (err) {
       console.warn("JWT Verification failed:", err.message);
-      return res.status(403).json({ error: "登录会话已失效，请重新登录。" });
+      return res.status(401).json({ error: "登录会话已失效，请重新登录。" });
     }
 
     req.user = user;
     next();
   });
+}
+
+export function optionalAuth(req, res, next) {
+  if (!req.headers.authorization) return next();
+  return authenticateToken(req, res, next);
 }

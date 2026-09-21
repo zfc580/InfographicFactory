@@ -1,3 +1,5 @@
+import { imageModels, modelSizes, imagePoints } from "../public/image-models.js";
+import { buildEvolinkImageRequest } from "./evolinkRequest.js";
 import "./polyfills.js";
 import express from "express";
 import fs from "node:fs/promises";
@@ -15,6 +17,10 @@ import { buildEducationPrompt } from "./promptBuilder.js";
 import { imageSizes, ratios, stylePacks } from "./styles.js";
 import { initDatabase, getUserById, getUserByName, createUser, deductUserQuota, logGeneration, getUserCustomItems, updateUserCustomItems, dbAll, getUnusedCode, useCode, createPaymentOrder, getOrderByNo, fulfillOrder } from "./db.js";
 import { hashPassword, comparePassword, generateAccessToken, authenticateToken } from "./auth.js";
+import { registerWithCode, adjustPoints, reservePoints, refundPoints } from "./db.js";
+import { localDir as dataDir, testMode, defaultModel, welcomePoints } from "./runtime.js";
+import { optionalAuth } from "./auth.js";
+import { rateLimit, requireAdmin, imageSignature, safeEqual } from "./security.js";
 import { parseDocument, splitIntoModules } from "./documentParser.js";
 
 const upload = multer({
@@ -47,9 +53,7 @@ const knowledgePath = path.join(rootDir, "data", "content-packs", "primary-knowl
 const plansPath = path.join(rootDir, "data", "generation-plans", "education-plans.json");
 
 // Redirect write paths to process.cwd() when running inside packaged EXE
-const localDir = isPackaged 
-  ? path.join(process.cwd(), ".local")
-  : path.join(rootDir, ".local");
+const localDir = dataDir;
 const configPath = path.join(localDir, "config.json");
 const runsDir = path.join(localDir, "runs");
 const uploadsDir = path.join(localDir, "uploads");
@@ -58,6 +62,13 @@ const generatedIndexPath = path.join(localDir, "generated-index.json");
 const defaultOutputDir = path.join(localDir, "output");
 
 const app = express();
+app.disable("x-powered-by");
+if (process.env.TRUST_PROXY_HOPS) app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS));
+app.use((_req, res, next) => { res.set({ "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY" }); next(); });
+const authLimit = rateLimit({ max: 20, windowMs: 15 * 60 * 1000 });
+const accountLimit = rateLimit({ max: 10, windowMs: 15 * 60 * 1000, key: req => String(req.body.username || "").trim().toLowerCase() });
+const parseLimit = rateLimit({ max: 30, windowMs: 60 * 1000, key: req => req.user.id });
+app.use("/api", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 const port = Number(process.env.PORT || 5173);
 
 app.use(express.json({ limit: "2mb" }));
@@ -78,7 +89,7 @@ async function readJson(filePath) {
 let testConfigInMemory = null;
 
 async function readConfig() {
-  if (process.env.INIT_FREE_QUOTA === "9999") {
+  if (testMode) {
     if (testConfigInMemory) return testConfigInMemory;
     try {
       const raw = await fs.readFile(configPath, "utf8");
@@ -91,12 +102,12 @@ async function readConfig() {
   return {
     provider: process.env.DEFAULT_PROVIDER || "yunwu",
     apiKey: process.env.DEFAULT_API_KEY || "",
-    model: process.env.DEFAULT_MODEL || "gpt-image-2"
+    model: defaultModel
   };
 }
 
 async function writeConfig(config) {
-  if (process.env.INIT_FREE_QUOTA === "9999") {
+  if (testMode) {
     const allowedProviders = ["gpt", "gemini", "yunwu", "mock"];
     if (config.provider && !allowedProviders.includes(config.provider)) {
       throw new Error("不支持的生图平台。");
@@ -125,17 +136,17 @@ async function readPlans() {
   return readJson(plansPath);
 }
 
-async function readGeneratedIndex() {
+async function readGeneratedIndex(userId) {
   try {
-    return await readJson(generatedIndexPath);
+    return await readJson(path.join(localDir, `generated-index-${userId || "guest"}.json`));
   } catch {
     return {};
   }
 }
 
-async function writeGeneratedIndex(index) {
+async function writeGeneratedIndex(index, userId) {
   await ensureLocalDirs();
-  await fs.writeFile(generatedIndexPath, JSON.stringify(index, null, 2), "utf8");
+  await fs.writeFile(path.join(localDir, `generated-index-${userId}.json`), JSON.stringify(index, null, 2), "utf8");
 }
 
 function markItemsGenerated(index, contentPackId, itemIds, planId) {
@@ -163,14 +174,7 @@ function uniqueSorted(values) {
 }
 
 function inferPoemTags(poem) {
-  const text = [poem.title, poem.author, poem.dynasty, ...(poem.lines || [])].join("");
-  const tags = [poem.dynasty, poem.author];
-  if (/月|思|乡|忆/.test(text)) tags.push("思乡");
-  if (/春|柳|花|风|草/.test(text)) tags.push("写景");
-  if (/江|河|湖|海|山|川/.test(text)) tags.push("山水");
-  if (/送|别|故人/.test(text)) tags.push("送别");
-  if (/儿童|牧童|鹅|鱼|鸟/.test(text)) tags.push("低龄友好");
-  return uniqueSorted(tags);
+  return [...new Set([...(poem.tags || []), poem.dynasty, poem.author].filter(Boolean))];
 }
 
 function normalizePoem(poem) {
@@ -248,7 +252,7 @@ async function getContentPack(contentPackId) {
     const items = poemData.poems.map(normalizePoem);
     return {
       id: "primary_poems_75",
-      name: "小学必背古诗词 75 首",
+      name: `小学古诗词 ${items.length} 首`,
       description: poemData.description,
       type: "poem",
       gradeBand: "1-6",
@@ -346,7 +350,7 @@ function mimeTypeForFile(filePath) {
 }
 
 function makePreviewUrl(outputPath) {
-  return `/api/preview-image?path=${encodeURIComponent(outputPath)}`;
+  return `/api/preview-image?path=${encodeURIComponent(outputPath)}&sig=${imageSignature(outputPath)}`;
 }
 
 function mapRatioToDalleSize(ratio) {
@@ -476,7 +480,7 @@ function downloadImage(url) {
   });
 }
 
-async function callEvolinkImageApi({ apiKey, prompt, ratio, model }) {
+async function callEvolinkImageApi({ apiKey, prompt, ratio, model, imageSize }) {
   const url = "https://api.evolink.ai/v1/images/generations";
   console.log(`[EvoLink API] Sending task creation to ${url} using model: ${model || "z-image-turbo"}`);
 
@@ -484,12 +488,7 @@ async function callEvolinkImageApi({ apiKey, prompt, ratio, model }) {
     "Authorization": `Bearer ${apiKey}`,
     "Content-Type": "application/json"
   };
-  const size = ratio || "1:1";
-  const body = {
-    model: model || "z-image-turbo",
-    prompt: prompt,
-    size: size
-  };
+  const body = buildEvolinkImageRequest({ prompt, ratio, model, imageSize });
 
   const createRes = await callPostApi(url, headers, body);
   const taskId = createRes?.id;
@@ -662,13 +661,14 @@ async function generateImage({ config, outputDir, fileBaseName, item, page, styl
   }
 
   if (config.provider === "evolink" || config.provider === "z-image-turbo") {
-    const result = await callEvolinkImageApi({ apiKey: config.apiKey, prompt, ratio, model: config.model });
+    const result = await callEvolinkImageApi({ apiKey: config.apiKey, prompt, ratio, model: config.model, imageSize });
     const fileName = `${fileBaseName}.png`;
     const outputPath = path.join(outputDir, fileName);
     await fs.writeFile(outputPath, result.buffer);
     return { fileName, outputPath, model: result.model, mimeType: result.mimeType, mock: false };
   }
 
+  if (config.provider !== "mock") throw new Error("生图平台配置无效，请联系管理员。");
   const fileName = `${fileBaseName}.png`;
   const outputPath = await generateMockImage({ outputDir, fileName, item, page, styleId, ratio });
   return { fileName, outputPath, model: "mock", mimeType: "image/png", mock: true };
@@ -692,12 +692,12 @@ app.post("/api/log", (req, res) => {
   res.json({ ok: true });
 });
 
-app.get("/api/content-packs", async (_req, res) => {
+app.get("/api/content-packs", optionalAuth, async (req, res) => {
   try {
     const [packs, plans, generatedIndex] = await Promise.all([
       getAllContentPacks(),
       readPlans(),
-      readGeneratedIndex()
+      readGeneratedIndex(req.user?.id)
     ]);
     res.json({
       contentPacks: packs.map((pack) => summarizePack(pack, plans, generatedIndex)),
@@ -711,12 +711,12 @@ app.get("/api/content-packs", async (_req, res) => {
   }
 });
 
-app.get("/api/content-items", async (req, res) => {
+app.get("/api/content-items", optionalAuth, async (req, res) => {
   try {
     const contentPackId = String(req.query.packId || "primary_poems_75");
     const [pack, generatedIndex] = await Promise.all([
       getContentPack(contentPackId),
-      readGeneratedIndex()
+      readGeneratedIndex(req.user?.id)
     ]);
     const items = pack.items.map((item) => ({
       ...item,
@@ -750,14 +750,14 @@ app.get("/api/config", async (_req, res) => {
     model: config.model,
     defaultOutputDir: defaultOutputDir 
   };
-  if (process.env.INIT_FREE_QUOTA === "9999") {
+  if (testMode) {
     responseData.apiKey = config.apiKey;
   }
   res.json(responseData);
 });
 
 app.post("/api/config", async (req, res) => {
-  if (process.env.INIT_FREE_QUOTA === "9999") {
+  if (testMode) {
     const { provider, apiKey, model } = req.body;
     try {
       const config = await writeConfig({ provider, apiKey, model });
@@ -774,10 +774,10 @@ app.post("/api/config", async (req, res) => {
 
 // --- Authentication & SaaS Quota Routes ---
 
-app.post("/api/auth/register", async (req, res) => {
+app.post("/api/auth/register", authLimit, async (req, res) => {
   try {
     const username = String(req.body.username || "").trim();
-    const password = String(req.body.password || "").trim();
+    const password = String(req.body.password || "");
     const registrationCode = String(req.body.registrationCode || "").trim();
 
     if (!registrationCode) {
@@ -791,11 +791,11 @@ app.post("/api/auth/register", async (req, res) => {
     if (!username || !password) {
       return res.status(400).json({ error: "用户名和密码不能为空。" });
     }
-    if (username.length < 3 || username.length > 20) {
-      return res.status(400).json({ error: "用户名长度限制为 3-20 位。" });
+    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
+      return res.status(400).json({ error: "用户名须为3—20位字母、数字或下划线。" });
     }
-    if (password.length < 6) {
-      return res.status(400).json({ error: "密码长度不能低于 6 位。" });
+    if (Array.from(password).length < 15 || Array.from(password).length > 128) {
+      return res.status(400).json({ error: "密码需15—128个字符，建议使用容易记住的长句。" });
     }
 
     const existingUser = await getUserByName(username);
@@ -804,10 +804,9 @@ app.post("/api/auth/register", async (req, res) => {
     }
 
     const passwordHash = await hashPassword(password);
-    const initialQuota = parseInt(process.env.INIT_FREE_QUOTA || "10", 10);
+    const initialQuota = welcomePoints;
     
-    const result = await createUser(username, passwordHash, initialQuota);
-    await useCode(registrationCode, result.id);
+    const result = await registerWithCode(username, passwordHash, registrationCode, initialQuota);
     
     const token = generateAccessToken(result.id, username);
 
@@ -818,14 +817,14 @@ app.post("/api/auth/register", async (req, res) => {
       quota: initialQuota
     });
   } catch (error) {
-    res.status(500).json({ error: `注册失败：${error.message}` });
+    res.status(400).json({ error: "注册未完成，请检查用户名及邀请码是否可用。" });
   }
 });
 
-app.post("/api/auth/login", async (req, res) => {
+app.post("/api/auth/login", authLimit, accountLimit, async (req, res) => {
   try {
     const username = String(req.body.username || "").trim();
-    const password = String(req.body.password || "").trim();
+    const password = String(req.body.password || "");
 
     if (!username || !password) {
       return res.status(400).json({ error: "用户名和密码不能为空。" });
@@ -868,58 +867,27 @@ app.get("/api/auth/me", authenticateToken, async (req, res) => {
   }
 });
 
-app.get("/api/last-prompts", async (_req, res) => {
-  try {
-    const raw = await fs.readFile(latestRunPath, "utf8");
-    res.type("json").send(raw);
-  } catch {
-    res.json({ prompts: [] });
-  }
+app.get("/api/last-prompts", authenticateToken, async (req, res) => {
+  try { res.json(await readJson(path.join(runsDir, `latest-prompts-${req.user.id}.json`))); }
+  catch { res.json({ prompts: [] }); }
 });
 
 app.get("/api/preview-image", async (req, res) => {
+  const filePath = String(req.query.path || "");
+  if (!safeEqual(req.query.sig, imageSignature(filePath))) return res.status(403).send("图片链接无效");
   try {
-    const filePath = String(req.query.path || "");
-    if (!filePath) {
-      res.status(400).send("Missing image path.");
-      return;
+    if (!/\.(png|jpe?g|webp)$/i.test(filePath)) return res.sendStatus(403);
+    if (req.query.download === "1") {
+      const requestedName = path.basename(String(req.query.name || path.basename(filePath)));
+      const extension = path.extname(filePath).toLowerCase();
+      const baseName = sanitizeSegment(path.basename(requestedName, path.extname(requestedName)));
+      res.attachment(`${baseName}${extension}`);
     }
-    let targetPath = filePath;
-    // Fallback: If path contains "output", resolve it relative to our defaultOutputDir (handles local DB paths on Railway)
-    if (filePath.includes('/output/') || filePath.includes('\\output\\') || filePath.endsWith('/output') || filePath.endsWith('\\output')) {
-      const fileName = path.basename(filePath);
-      targetPath = path.join(defaultOutputDir, fileName);
-    }
-    const resolvedPath = path.resolve(targetPath);
-
-    // Path Traversal Prevention
-    const allowedDirs = [
-      path.resolve(rootDir),
-      path.resolve(localDir),
-      path.resolve(os.tmpdir())
-    ];
-    const isAllowed = allowedDirs.some(dir => {
-      const relative = path.relative(dir, resolvedPath);
-      if (path.isAbsolute(relative)) return false;
-      if (relative === "") return true;
-      const parts = relative.split(/[\\/]/);
-      return parts[0] !== '..';
-    });
-
-    if (!isAllowed) {
-      res.status(403).send("Access denied.");
-      return;
-    }
-
-    await fs.access(resolvedPath);
-    res.type(mimeTypeForFile(resolvedPath));
-    res.send(await fs.readFile(resolvedPath));
-  } catch (error) {
-    res.status(404).send(`Image not found: ${error.message}`);
-  }
+    res.type(mimeTypeForFile(filePath)).send(await fs.readFile(filePath));
+  } catch { res.sendStatus(404); }
 });
 
-app.post("/api/upload-document", authenticateToken, upload.single("file"), async (req, res) => {
+app.post("/api/upload-document", authenticateToken, parseLimit, upload.single("file"), async (req, res) => {
   try {
     if (!req.file) {
       res.status(400).json({ error: "请上传一个文件。" });
@@ -927,11 +895,12 @@ app.post("/api/upload-document", authenticateToken, upload.single("file"), async
     }
     await ensureLocalDirs();
     const originalName = req.file.originalname || req.file.name || "upload.txt";
-    const filePath = path.join(uploadsDir, originalName);
+    const filePath = path.join(uploadsDir, `${crypto.randomUUID()}${path.extname(originalName)}`);
     await fs.writeFile(filePath, req.file.buffer);
 
     const parsed = await parseDocument(filePath, originalName);
     const text = parsed.text;
+    if (req.body.mode === "pages") return res.json({ fileName: originalName, text, modules: [], warnings: [] });
     const config = await readConfig();
     const apiKey = config.apiKey || "";
     const { modules, warnings } = await splitIntoModules(text, apiKey);
@@ -945,7 +914,7 @@ app.post("/api/upload-document", authenticateToken, upload.single("file"), async
   }
 });
 
-app.post("/api/parse-text", authenticateToken, async (req, res) => {
+app.post("/api/parse-text", authenticateToken, parseLimit, async (req, res) => {
   try {
     const text = String(req.body.text || "");
     if (!text.trim()) {
@@ -976,6 +945,14 @@ app.get("/api/custom-items", authenticateToken, async (req, res) => {
 app.post("/api/custom-items", authenticateToken, async (req, res) => {
   try {
     const items = Array.isArray(req.body.items) ? req.body.items : [];
+    if (items.length > 50 || items.some(item => typeof item?.id !== "string" || typeof item?.title !== "string"
+        || typeof item?.fields?.body !== "string" || item.fields.body.length > 15000 || item.title.length > 100
+        || (item.fields.visualNotes !== undefined && (typeof item.fields.visualNotes !== "string" || item.fields.visualNotes.length > 2000))
+        || (item.source?.mode === "pages" && (!Number.isInteger(item.source.pageNumber) || !Number.isInteger(item.source.pageCount)
+          || item.source.pageCount !== items.length || item.source.pageNumber !== items.indexOf(item) + 1)))
+        || new Set(items.map(item => item.id)).size !== items.length) {
+      return res.status(400).json({ error: "内容格式无效或超出50条限制，请重新整理。" });
+    }
     await updateUserCustomItems(req.user.id, items);
     res.json({ ok: true, count: items.length });
   } catch (error) {
@@ -989,264 +966,35 @@ app.get("/api/history", authenticateToken, async (req, res) => {
       "SELECT id, item_title as itemTitle, plan_name as planName, style_name as styleName, ratio, file_name as fileName, preview_url as previewUrl, created_at as createdAt FROM generation_logs WHERE user_id = ? AND status = 'success' ORDER BY created_at DESC",
       [req.user.id]
     );
-    res.json({ history: rows });
+    res.json({ history: rows.map(row => { const old = new URL(row.previewUrl || "/", "http://local"); const file = old.searchParams.get("path"); return { ...row, previewUrl: file ? makePreviewUrl(file) : "" }; }) });
   } catch (error) {
     res.status(500).json({ error: `拉取生成历史失败：${error.message}` });
   }
 });
 
-// --- Payment Order & Checkout Routes ---
-
-app.post("/api/payment/create-order", authenticateToken, async (req, res) => {
-  try {
-    const { amount, points, paymentMethod } = req.body;
-    if (!amount || !points || !paymentMethod) {
-      return res.status(400).json({ error: "参数不完整。" });
-    }
-
-    const orderNo = "ORDER-" + Date.now() + "-" + crypto.randomBytes(4).toString("hex").toUpperCase();
-    await createPaymentOrder({
-      userId: req.user.id,
-      orderNo,
-      amount,
-      points,
-      paymentMethod
-    });
-
-    // Currently we only have mock payment, we return the mock pay URL
-    const mockPayUrl = `/api/payment/mock-checkout?orderNo=${orderNo}&amount=${amount}&points=${points}&method=${paymentMethod}`;
-    res.json({ orderNo, payUrl: mockPayUrl, mock: true });
-  } catch (error) {
-    res.status(500).json({ error: `创建支付订单失败：${error.message}` });
-  }
+// Payment is not integrated. Never credit points via a client-supplied callback.
+app.use("/api/payment", (_req, res) => res.status(410).json({ error: "在线支付尚未开放，请联系管理员加积分。" }));
+app.get("/api/admin/invitation-codes", (_req, res) => res.redirect("/admin.html"));
+app.use("/api/admin", rateLimit({ max: 60, windowMs: 60 * 1000 }), requireAdmin);
+app.get("/api/admin/overview", async (_req, res) => {
+  const users = await dbAll("SELECT id, username, points, created_at FROM users ORDER BY id DESC");
+  const codes = await dbAll("SELECT ic.code, ic.is_used, ic.used_at, u.username FROM invitation_codes ic LEFT JOIN users u ON ic.used_by=u.id ORDER BY ic.is_used, ic.id");
+  const adjustments = await dbAll("SELECT a.*, u.username FROM point_adjustments a JOIN users u ON a.user_id=u.id ORDER BY a.id DESC LIMIT 100");
+  res.json({ users, codes, adjustments });
 });
-
-app.get("/api/payment/mock-checkout", async (req, res) => {
-  const { orderNo, amount, points, method } = req.query;
-  const qrColor = method === "wechat" ? "#07c160" : "#1677ff";
-  const methodLabel = method === "wechat" ? "微信支付" : "支付宝";
-
-  res.send(`
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="UTF-8">
-      <title>模拟收银台</title>
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <style>
-        body { font-family: -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f2f5; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
-        .card { background: #fff; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); padding: 30px; text-align: center; max-width: 400px; width: 90%; }
-        h2 { margin-top: 0; color: #1f2937; }
-        .amount { font-size: 32px; font-weight: 800; color: #ef4444; margin: 15px 0; }
-        .qr-placeholder { width: 200px; height: 200px; margin: 20px auto; border: 1px solid #e5e7eb; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font-weight: bold; background: ${qrColor}; }
-        .btn { background: #1f2937; color: #fff; border: none; padding: 12px 24px; border-radius: 6px; font-weight: bold; cursor: pointer; width: 100%; font-size: 16px; margin-top: 20px; transition: opacity 0.2s; }
-        .btn:hover { opacity: 0.9; }
-        .info { font-size: 13px; color: #6b7280; margin-top: 10px; }
-      </style>
-    </head>
-    <body>
-      <div class="card">
-        <h2>模拟收银台 (${methodLabel})</h2>
-        <div class="info">订单号: ${orderNo}</div>
-        <div class="amount">￥${amount}</div>
-        <div class="info">充值积分: <strong>${points}</strong></div>
-        <div class="qr-placeholder">
-          <div style="font-size: 16px;">模拟扫码支付</div>
-          <div style="font-size: 12px; margin-top: 5px;">扫码无效，请点击下方按钮</div>
-        </div>
-        <button class="btn" onclick="payNow()">我已支付 (模拟回调)</button>
-        <div class="info" style="margin-top: 15px; font-style: italic;">注意：此为开发者模拟沙箱页面，不产生真实扣款。</div>
-      </div>
-      <script>
-        function payNow() {
-          fetch('/api/payment/notify', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ orderNo: '${orderNo}' })
-          })
-          .then(res => res.json())
-          .then(data => {
-            if (data.ok) {
-              alert('支付成功！积分已到账。请返回主页并关闭此窗口。');
-              window.close();
-            } else {
-              alert('支付处理失败：' + data.error);
-            }
-          })
-          .catch(err => alert('网络错误：' + err.message));
-        }
-      </script>
-    </body>
-    </html>
-  `);
-});
-
-app.post("/api/payment/notify", async (req, res) => {
-  try {
-    const { orderNo } = req.body;
-    if (!orderNo) {
-      return res.status(400).json({ error: "订单号为空。" });
-    }
-
-    const order = await getOrderByNo(orderNo);
-    if (!order) {
-      return res.status(404).json({ error: "订单未找到。" });
-    }
-
-    if (order.status === "paid") {
-      return res.json({ ok: true, message: "订单已支付。" });
-    }
-
-    const result = await fulfillOrder(orderNo);
-    if (result.changes > 0) {
-      console.log(`[Payment] Order ${orderNo} processed successfully. Credited ${order.points} points to user ${order.user_id}`);
-      res.json({ ok: true, message: "支付成功，积分已到账。" });
-    } else {
-      res.status(400).json({ error: "订单核销失败。" });
-    }
-  } catch (error) {
-    res.status(500).json({ error: `核销失败：${error.message}` });
+app.post("/api/admin/users/:id/points", async (req, res) => {
+  const id = Number(req.params.id), amount = req.body.amount;
+  const reason = String(req.body.reason || "").trim(), requestId = String(req.body.requestId || "");
+  if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(amount) || amount < 1 || amount > 100000
+      || reason.length < 2 || reason.length > 200 || !/^[a-zA-Z0-9-]{16,80}$/.test(requestId)) {
+    return res.status(400).json({ error: "请输入1—100000的整数积分、2—200字备注及有效操作编号。" });
   }
-});
-
-// --- Admin Invitation Codes Dashboard ---
-
-app.get("/api/admin/invitation-codes", async (req, res) => {
-  try {
-    const adminToken = req.query.token;
-    const expectedToken = process.env.REGISTRATION_CODE || "InfographicFactory2026";
-    if (!adminToken || adminToken !== expectedToken) {
-      return res.status(403).send("<h1>403 Forbidden</h1><p>未授权访问，请输入正确的管理员 Token 校验码。</p>");
-    }
-
-    const rows = await dbAll(`
-      SELECT ic.code, ic.is_used as isUsed, ic.used_at as usedAt, u.username 
-      FROM invitation_codes ic
-      LEFT JOIN users u ON ic.used_by = u.id
-      ORDER BY ic.is_used ASC, ic.id ASC
-    `);
-
-    const unusedCodes = rows.filter(r => !r.isUsed);
-    const usedCodes = rows.filter(r => r.isUsed);
-
-    res.send(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="UTF-8">
-        <title>验证码管理看板 - 管理员专属</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <style>
-          body { font-family: -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; background: #f8fafc; color: #1e293b; margin: 0; padding: 40px 20px; }
-          .container { max-width: 1000px; margin: 0 auto; }
-          header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; }
-          h1 { margin: 0; font-size: 26px; font-weight: 800; }
-          .stats { display: flex; gap: 15px; }
-          .stat-card { background: #fff; padding: 10px 20px; border-radius: 8px; border: 1px solid #e2e8f0; font-weight: bold; }
-          .stat-card.unused { border-left: 4px solid #10b981; }
-          .stat-card.used { border-left: 4px solid #64748b; }
-          
-          .section-title { font-size: 18px; font-weight: 800; margin: 30px 0 15px; display: flex; align-items: center; gap: 10px; }
-          .badge { background: #e2e8f0; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: normal; }
-          
-          .code-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 15px; }
-          .code-card { background: #fff; border: 1px solid #e2e8f0; padding: 15px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.05); transition: transform 0.15s; }
-          .code-card:hover { transform: translateY(-2px); border-color: #cbd5e1; }
-          .code-text { font-family: monospace; font-size: 15px; font-weight: bold; color: #0f172a; }
-          .copy-btn { background: #f1f5f9; color: #475569; border: none; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; transition: all 0.2s; }
-          .copy-btn:hover { background: #3b82f6; color: #fff; }
-          
-          table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-          th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #e2e8f0; }
-          th { background: #f1f5f9; font-weight: bold; color: #475569; font-size: 13px; }
-          tr:last-child td { border-bottom: none; }
-          
-          .notification { position: fixed; bottom: 20px; right: 20px; background: #1e293b; color: #fff; padding: 10px 20px; border-radius: 6px; font-size: 13px; font-weight: bold; opacity: 0; transition: opacity 0.3s; z-index: 9999; }
-          .notification.show { opacity: 1; }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <header>
-            <div>
-              <h1>🎫 验证码管理看板</h1>
-              <p style="margin: 5px 0 0; color: #64748b; font-size: 13px;">个体工商户注册码分发与追踪系统</p>
-            </div>
-            <div class="stats">
-              <div class="stat-card unused">未使用：${unusedCodes.length} 个</div>
-              <div class="stat-card used">已使用：${usedCodes.length} 个</div>
-            </div>
-          </header>
-
-          <div class="section-title">
-            <span>🟢 未使用验证码（点击右侧可直接复制）</span>
-            <span class="badge">${unusedCodes.length}</span>
-          </div>
-          
-          <div class="code-grid">
-            ${unusedCodes.map(c => `
-              <div class="code-card">
-                <span class="code-text">${c.code}</span>
-                <button class="copy-btn" onclick="copyToClipboard('${c.code}', this)">复制</button>
-              </div>
-            `).join('')}
-          </div>
-
-          <div class="section-title">
-            <span>⚪ 已使用验证码追踪记录</span>
-            <span class="badge">${usedCodes.length}</span>
-          </div>
-
-          <table>
-            <thead>
-              <tr>
-                <th>验证码 (Code)</th>
-                <th>使用用户 (User)</th>
-                <th>使用时间 (Time)</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${usedCodes.length === 0 ? '<tr><td colspan="3" style="text-align: center; color: #64748b;">暂无已使用记录</td></tr>' : usedCodes.map(c => `
-                <tr>
-                  <td style="font-family: monospace; font-weight: bold;">${c.code}</td>
-                  <td><span style="background: #eff6ff; color: #1d4ed8; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">${c.username}</span></td>
-                  <td style="color: #64748b; font-size: 13px;">${c.usedAt ? (c.usedAt.includes('T') ? new Date(c.usedAt) : new Date(c.usedAt.replace(' ', 'T') + 'Z')).toLocaleString() : ''}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-
-        <div id="toast" class="notification">已复制到剪贴板！</div>
-
-        <script>
-          function copyToClipboard(text, btn) {
-            navigator.clipboard.writeText(text).then(() => {
-              const toast = document.getElementById('toast');
-              toast.classList.add('show');
-              setTimeout(() => toast.classList.remove('show'), 2000);
-              
-              const oldText = btn.textContent;
-              btn.textContent = '已复制';
-              btn.style.background = '#10b981';
-              btn.style.color = '#fff';
-              setTimeout(() => {
-                btn.textContent = oldText;
-                btn.style.background = '';
-                btn.style.color = '';
-              }, 1000);
-            });
-          }
-        </script>
-      </body>
-      </html>
-    `);
-  } catch (error) {
-    res.status(500).send(`<h1>500 Internal Error</h1><p>${error.message}</p>`);
-  }
+  try { res.json(await adjustPoints(id, amount, reason, requestId)); }
+  catch (e) { res.status(400).json({ error: e.message }); }
 });
 
 app.post("/api/generate", authenticateToken, async (req, res) => {
+  let refundable = 0;
   try {
     const config = await readConfig();
     const contentPackId = String(req.body.contentPackId || "primary_poems_75");
@@ -1255,14 +1003,13 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
       : Array.isArray(req.body.poemIds)
         ? req.body.poemIds
         : [];
-    const planId = String(req.body.planId || "poem_review_card");
+    const planId = contentPackId === "custom" ? "custom_single_page" : String(req.body.planId || "poem_review_card");
     const ratio = String(req.body.ratio || "");
     const imageSize = String(req.body.imageSize || "1K");
-    const rawOutputDir = String(req.body.outputDir || "").trim();
-    const outputDir = (rawOutputDir === "default_saas_output" || (!rawOutputDir && process.env.INIT_FREE_QUOTA !== "9999"))
-      ? defaultOutputDir
-      : rawOutputDir;
-    const reqModel = String(req.body.model || "").trim();
+    const outputDir = path.join(defaultOutputDir, String(req.user.id), crypto.randomUUID());
+    const reqModel = String(req.body.model || defaultModel);
+    if (!imageModels.some(entry => entry.value === reqModel)) return res.status(400).json({ error: "请选择有效生图模型。" });
+    if (!modelSizes(reqModel).includes(imageSize)) return res.status(400).json({ error: "该模型不支持此分辨率，请选择1K或以上分辨率。" });
 
     let contentPack;
     let plans;
@@ -1290,7 +1037,7 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
     const styleId = String(req.body.styleId || plan?.defaultStyleId || "");
 
     if (!config.provider || (config.provider !== "mock" && !config.apiKey)) {
-      const errorMsg = process.env.INIT_FREE_QUOTA === "9999" ? "请先保存模型平台和 API Key。" : "服务器生图平台或密钥未配置，请联系管理员。";
+      const errorMsg = testMode ? "请先保存模型平台和 API Key。" : "服务器生图平台或密钥未配置，请联系管理员。";
       res.status(400).json({ error: errorMsg });
       return;
     }
@@ -1298,6 +1045,7 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
       res.status(400).json({ error: "请至少选择一条内容。" });
       return;
     }
+    if (itemIds.length > 50 || new Set(itemIds).size !== itemIds.length) return res.status(400).json({ error: "每次最多选择50条不重复的内容。" });
     if (!plan) {
       res.status(400).json({ error: "请选择一个适用于当前内容包的生成方案。" });
       return;
@@ -1325,28 +1073,14 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
 
     const itemMap = new Map(contentPack.items.map((item) => [item.id, item]));
     const selectedItems = itemIds.map((id) => itemMap.get(id)).filter(Boolean);
+    if (contentPackId === "custom" && selectedItems.some(item => !item.title.trim() || !item.fields?.body?.trim())) return res.status(400).json({ error: "请补全已选图片的标题和正文后再生成。" });
     if (selectedItems.length !== itemIds.length) {
       res.status(400).json({ error: "选中的内容中包含无效条目。" });
       return;
     }
 
-    // Points cost calculation based on model and resolution size
-    let pointsPerImage = 1;
-    const activeModel = reqModel || config.model;
-
-    if (activeModel === "z-image-turbo" || activeModel === "z-image") {
-      if (imageSize === "512") {
-        pointsPerImage = 1;
-      } else {
-        pointsPerImage = 2;
-      }
-    } else if (activeModel === "dall-e-3" || activeModel === "gpt-image-2") {
-      if (imageSize === "512") {
-        pointsPerImage = 5;
-      } else {
-        pointsPerImage = 10;
-      }
-    }
+    const activeModel = reqModel;
+    const pointsPerImage = imagePoints(activeModel, imageSize);
 
     const totalImagesToGenerate = selectedItems.length * plan.pages.length;
     const totalPointsToDeduct = totalImagesToGenerate * pointsPerImage;
@@ -1361,9 +1095,12 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
       return;
     }
 
+    if (!(await reservePoints(req.user.id, totalPointsToDeduct))) return res.status(403).json({ error: "积分不足或已有任务正在使用积分。" });
+    refundable = totalPointsToDeduct;
     const outputs = [];
     const prompts = [];
-    for (const item of selectedItems) {
+    let generationError = "";
+    generationLoop: for (const item of selectedItems) {
       for (const page of plan.pages) {
         try {
           const fileBaseName = makeFileBaseName({ item, plan, page, styleId: style.id, ratio, imageSize });
@@ -1375,7 +1112,7 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
           const imageResult = await generateImage({ config: activeConfig, outputDir, fileBaseName, item, page, styleId: style.id, ratio, imageSize, prompt });
           
           // Deduct points
-          await deductUserQuota(req.user.id, pointsPerImage);
+          refundable -= pointsPerImage;
           await logGeneration({
             userId: req.user.id,
             contentPack: contentPack.id,
@@ -1422,13 +1159,17 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
         } catch (err) {
           console.error(`Error generating image for ${item.title}:`, err.message);
           await logGeneration(req.user.id, contentPack.id, item.title, plan.name, "failed", err.message);
-          throw err;
+          generationError = `第 ${item.source?.pageNumber || selectedItems.indexOf(item) + 1} 张生成失败：${err.message}。已完成的图片保留，可单独重试失败页。`;
+          break generationLoop;
         }
       }
     }
 
-    const generatedIndex = await readGeneratedIndex();
-    await writeGeneratedIndex(markItemsGenerated(generatedIndex, contentPack.id, selectedItems.map((item) => item.id), plan.id));
+    if (generationError && outputs.length === 0) throw new Error(generationError);
+    await refundPoints(req.user.id, refundable);
+    refundable = 0;
+    const generatedIndex = await readGeneratedIndex(req.user?.id);
+    await writeGeneratedIndex(markItemsGenerated(generatedIndex, contentPack.id, outputs.map((item) => item.itemId), plan.id), req.user.id);
 
     const freshUser = await getUserById(req.user.id);
     const run = {
@@ -1446,13 +1187,16 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
       ratio,
       imageSize,
       outputs,
+      error: generationError || undefined,
       prompts,
       remainingQuota: freshUser.quota
     };
-    await fs.writeFile(latestRunPath, JSON.stringify(run, null, 2), "utf8");
+    await fs.writeFile(path.join(runsDir, `latest-prompts-${req.user.id}.json`), JSON.stringify(run, null, 2), "utf8");
     res.json(run);
   } catch (error) {
     res.status(500).json({ error: `生成失败：${error.message}` });
+  } finally {
+    await refundPoints(req.user.id, refundable);
   }
 });
 

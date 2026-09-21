@@ -1,13 +1,14 @@
 {
   "id": "primary_school_poems_75",
-  "title": "小学1-6年级常见必背古诗词75首",
-  "description": "基于义务教育语文课程标准附录中1-6年级推荐背诵篇目整理。该清单适合作为第一版内置内容库，不绑定具体教材版本。",
+  "title": "小学古诗词 · 课标与教材",
+  "description": "保留课标75首，补充统编小学1—6年级教材古诗词及中秋主题课外拓展；不含文言文和现代诗词。教材版本有差异，可按主题、作者或诗句搜索。",
   "language": "zh-CN",
   "grade_band": "1-6",
   "source_notes": [
     "义务教育阶段1-6年级推荐背诵篇目为75篇，且小学部分均为诗歌。",
     "本内容包保留诗名、朝代、作者、原文行；不含注释、译文、赏析。",
-    "部分诗题存在常见别名，alias字段用于后续搜索。"
+    "部分诗题存在常见别名，alias字段用于后续搜索。",
+    "原75首编号与正文保持不变；扩展项按原文开头去重，排除文言文及现代作品；不同教材版本不宣称完全一致。"
   ],
   "sources": [
     {
@@ -17,6 +18,10 @@
     {
       "name": "诗词乐：小学生必背古诗词75首",
       "url": "https://www.shicile.com/list/kebian2011xiao"
+    },
+    {
+      "name": "古诗文库：小学1—6年级教材诗文目录（2026-09-12核对，仅收古诗词原文）",
+      "url": "https://www.gushiwenku.cn/xuanji/xiaoxue-gushi/"
     }
   ],
   "poems": [
@@ -30,6 +35,14 @@
       "lines": [
         "江南可采莲，莲叶何田田，鱼戏莲叶间。",
         "鱼戏莲叶东，鱼戏莲叶西，鱼戏莲叶南，鱼戏莲叶北。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/824ac92/",
+      "tags": [
+        "江南",
+        "采莲",
+        "夏天",
+        "民歌",
+        "课标75首"
       ]
     },
     {
@@ -45,6 +58,13 @@
         "常恐秋节至，焜黄华叶衰。",
         "百川东到海，何时复西归？",
         "少壮不努力，老大徒伤悲。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/092a59c/",
+      "tags": [
+        "惜时",
+        "劝学",
+        "哲理",
+        "课标75首"
       ]
     },
     {
@@ -59,6 +79,13 @@
         "天似穹庐，笼盖四野。",
         "天苍苍，野茫茫。",
         "风吹草低见牛羊。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/9848deb/",
+      "tags": [
+        "草原",
+        "山水",
+        "民歌",
+        "课标75首"
       ]
     },
     {
@@ -71,6 +98,13 @@
       "lines": [
         "鹅，鹅，鹅，曲项向天歌。",
         "白毛浮绿水，红掌拨清波。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/168f4f7/",
+      "tags": [
+        "动物",
+        "咏物",
+        "鹅",
+        "课标75首"
       ]
     },
     {
@@ -83,6 +117,13 @@
       "lines": [
         "解落三秋叶，能开二月花。",
         "过江千尺浪，入竹万竿斜。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/3915bf2/",
+      "tags": [
+        "咏物",
+        "风",
+        "自然",
+        "课标75首"
       ]
     },
     {
@@ -95,6 +136,13 @@
       "lines": [
         "碧玉妆成一树高，万条垂下绿丝绦。",
         "不知细叶谁裁出，二月春风似剪刀。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/4afec3e/",
+      "tags": [
+        "春天",
+        "柳树",
+        "咏物",
+        "课标75首"
       ]
     },
     {
@@ -103,10 +151,19 @@
       "title": "回乡偶书",
       "dynasty": "唐",
       "author": "贺知章",
-      "aliases": ["回乡偶书·其一"],
+      "aliases": [
+        "回乡偶书·其一"
+      ],
       "lines": [
         "少小离家老大回，乡音无改鬓毛衰。",
         "儿童相见不相识，笑问客从何处来。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/7d5de42/",
+      "tags": [
+        "思乡",
+        "返乡",
+        "儿童",
+        "课标75首"
       ]
     },
     {
@@ -115,10 +172,19 @@
       "title": "凉州词",
       "dynasty": "唐",
       "author": "王之涣",
-      "aliases": ["凉州词二首·其一"],
+      "aliases": [
+        "凉州词二首·其一"
+      ],
       "lines": [
         "黄河远上白云间，一片孤城万仞山。",
         "羌笛何须怨杨柳，春风不度玉门关。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/d0ad9af/",
+      "tags": [
+        "边塞",
+        "思乡",
+        "战争",
+        "课标75首"
       ]
     },
     {
@@ -131,6 +197,13 @@
       "lines": [
         "白日依山尽，黄河入海流。",
         "欲穷千里目，更上一层楼。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/6be1140/",
+      "tags": [
+        "山水",
+        "登高",
+        "哲理",
+        "课标75首"
       ]
     },
     {
@@ -143,6 +216,13 @@
       "lines": [
         "春眠不觉晓，处处闻啼鸟。",
         "夜来风雨声，花落知多少。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/9b62b46/",
+      "tags": [
+        "春天",
+        "惜春",
+        "自然",
+        "课标75首"
       ]
     },
     {
@@ -151,10 +231,19 @@
       "title": "凉州词",
       "dynasty": "唐",
       "author": "王翰",
-      "aliases": ["凉州词二首·其一"],
+      "aliases": [
+        "凉州词二首·其一"
+      ],
       "lines": [
         "葡萄美酒夜光杯，欲饮琵琶马上催。",
         "醉卧沙场君莫笑，古来征战几人回？"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/049a59e/",
+      "tags": [
+        "边塞",
+        "战争",
+        "豪情",
+        "课标75首"
       ]
     },
     {
@@ -163,10 +252,19 @@
       "title": "出塞",
       "dynasty": "唐",
       "author": "王昌龄",
-      "aliases": ["出塞二首·其一"],
+      "aliases": [
+        "出塞二首·其一"
+      ],
       "lines": [
         "秦时明月汉时关，万里长征人未还。",
         "但使龙城飞将在，不教胡马度阴山。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/06105e4/",
+      "tags": [
+        "边塞",
+        "爱国",
+        "战争",
+        "课标75首"
       ]
     },
     {
@@ -179,6 +277,13 @@
       "lines": [
         "寒雨连江夜入吴，平明送客楚山孤。",
         "洛阳亲友如相问，一片冰心在玉壶。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/c716520/",
+      "tags": [
+        "送别",
+        "友情",
+        "品格",
+        "课标75首"
       ]
     },
     {
@@ -191,6 +296,13 @@
       "lines": [
         "空山不见人，但闻人语响。",
         "返景入深林，复照青苔上。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/8f82b5d/",
+      "tags": [
+        "山水",
+        "山林",
+        "幽静",
+        "课标75首"
       ]
     },
     {
@@ -199,10 +311,18 @@
       "title": "送元二使安西",
       "dynasty": "唐",
       "author": "王维",
-      "aliases": ["渭城曲"],
+      "aliases": [
+        "渭城曲"
+      ],
       "lines": [
         "渭城朝雨浥轻尘，客舍青青柳色新。",
         "劝君更尽一杯酒，西出阳关无故人。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/0355f9b/",
+      "tags": [
+        "送别",
+        "友情",
+        "课标75首"
       ]
     },
     {
@@ -215,6 +335,14 @@
       "lines": [
         "独在异乡为异客，每逢佳节倍思亲。",
         "遥知兄弟登高处，遍插茱萸少一人。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/13a36a1/",
+      "tags": [
+        "重阳",
+        "节日",
+        "思乡",
+        "亲情",
+        "课标75首"
       ]
     },
     {
@@ -227,6 +355,13 @@
       "lines": [
         "床前明月光，疑是地上霜。",
         "举头望明月，低头思故乡。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/f94de8e/",
+      "tags": [
+        "思乡",
+        "月亮",
+        "中秋素材",
+        "课标75首"
       ]
     },
     {
@@ -235,10 +370,19 @@
       "title": "古朗月行",
       "dynasty": "唐",
       "author": "李白",
-      "aliases": ["古朗月行（节选）"],
+      "aliases": [
+        "古朗月行（节选）"
+      ],
       "lines": [
         "小时不识月，呼作白玉盘。",
         "又疑瑶台镜，飞在青云端。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/9692c5e/",
+      "tags": [
+        "月亮",
+        "想象",
+        "中秋素材",
+        "课标75首"
       ]
     },
     {
@@ -251,6 +395,12 @@
       "lines": [
         "日照香炉生紫烟，遥看瀑布挂前川。",
         "飞流直下三千尺，疑是银河落九天。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/eae33c6/",
+      "tags": [
+        "山水",
+        "瀑布",
+        "课标75首"
       ]
     },
     {
@@ -263,6 +413,12 @@
       "lines": [
         "李白乘舟将欲行，忽闻岸上踏歌声。",
         "桃花潭水深千尺，不及汪伦送我情。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/abfc8be/",
+      "tags": [
+        "送别",
+        "友情",
+        "课标75首"
       ]
     },
     {
@@ -275,6 +431,13 @@
       "lines": [
         "故人西辞黄鹤楼，烟花三月下扬州。",
         "孤帆远影碧空尽，唯见长江天际流。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/3d4e45f/",
+      "tags": [
+        "送别",
+        "友情",
+        "春天",
+        "课标75首"
       ]
     },
     {
@@ -287,6 +450,13 @@
       "lines": [
         "朝辞白帝彩云间，千里江陵一日还。",
         "两岸猿声啼不住，轻舟已过万重山。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/d0c2932/",
+      "tags": [
+        "山水",
+        "旅途",
+        "喜悦",
+        "课标75首"
       ]
     },
     {
@@ -299,6 +469,12 @@
       "lines": [
         "天门中断楚江开，碧水东流至此回。",
         "两岸青山相对出，孤帆一片日边来。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/37713ed/",
+      "tags": [
+        "山水",
+        "长江",
+        "课标75首"
       ]
     },
     {
@@ -307,10 +483,19 @@
       "title": "别董大",
       "dynasty": "唐",
       "author": "高适",
-      "aliases": ["别董大·其一"],
+      "aliases": [
+        "别董大·其一"
+      ],
       "lines": [
         "千里黄云白日曛，北风吹雁雪纷纷。",
         "莫愁前路无知己，天下谁人不识君？"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/b4189d1/",
+      "tags": [
+        "送别",
+        "友情",
+        "冬天",
+        "课标75首"
       ]
     },
     {
@@ -319,10 +504,19 @@
       "title": "绝句",
       "dynasty": "唐",
       "author": "杜甫",
-      "aliases": ["绝句·两个黄鹂鸣翠柳"],
+      "aliases": [
+        "绝句·两个黄鹂鸣翠柳"
+      ],
       "lines": [
         "两个黄鹂鸣翠柳，一行白鹭上青天。",
         "窗含西岭千秋雪，门泊东吴万里船。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/25bfe6c/",
+      "tags": [
+        "春天",
+        "山水",
+        "鸟",
+        "课标75首"
       ]
     },
     {
@@ -337,6 +531,12 @@
         "随风潜入夜，润物细无声。",
         "野径云俱黑，江船火独明。",
         "晓看红湿处，花重锦官城。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/b29f7ab/",
+      "tags": [
+        "春天",
+        "春雨",
+        "课标75首"
       ]
     },
     {
@@ -345,10 +545,19 @@
       "title": "绝句",
       "dynasty": "唐",
       "author": "杜甫",
-      "aliases": ["绝句·迟日江山丽"],
+      "aliases": [
+        "绝句·迟日江山丽"
+      ],
       "lines": [
         "迟日江山丽，春风花草香。",
         "泥融飞燕子，沙暖睡鸳鸯。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/67d931b/",
+      "tags": [
+        "春天",
+        "山水",
+        "鸟",
+        "课标75首"
       ]
     },
     {
@@ -357,10 +566,18 @@
       "title": "江畔独步寻花",
       "dynasty": "唐",
       "author": "杜甫",
-      "aliases": ["江畔独步寻花·其五"],
+      "aliases": [
+        "江畔独步寻花·其五"
+      ],
       "lines": [
         "黄师塔前江水东，春光懒困倚微风。",
         "桃花一簇开无主，可爱深红爱浅红？"
+      ],
+      "tags": [
+        "春天",
+        "花",
+        "赏花",
+        "课标75首"
       ]
     },
     {
@@ -373,6 +590,13 @@
       "lines": [
         "月落乌啼霜满天，江枫渔火对愁眠。",
         "姑苏城外寒山寺，夜半钟声到客船。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/4d77ffc/",
+      "tags": [
+        "羁旅",
+        "秋天",
+        "愁绪",
+        "课标75首"
       ]
     },
     {
@@ -385,6 +609,13 @@
       "lines": [
         "独怜幽草涧边生，上有黄鹂深树鸣。",
         "春潮带雨晚来急，野渡无人舟自横。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/d59b33d/",
+      "tags": [
+        "春天",
+        "山水",
+        "幽静",
+        "课标75首"
       ]
     },
     {
@@ -398,6 +629,12 @@
         "慈母手中线，游子身上衣。",
         "临行密密缝，意恐迟迟归。",
         "谁言寸草心，报得三春晖。"
+      ],
+      "tags": [
+        "母爱",
+        "亲情",
+        "感恩",
+        "课标75首"
       ]
     },
     {
@@ -410,6 +647,12 @@
       "lines": [
         "天街小雨润如酥，草色遥看近却无。",
         "最是一年春好处，绝胜烟柳满皇都。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/ee0b85f/",
+      "tags": [
+        "春天",
+        "春雨",
+        "课标75首"
       ]
     },
     {
@@ -418,10 +661,20 @@
       "title": "渔歌子",
       "dynasty": "唐",
       "author": "张志和",
-      "aliases": ["渔歌子·西塞山前白鹭飞"],
+      "aliases": [
+        "渔歌子·西塞山前白鹭飞"
+      ],
       "lines": [
         "西塞山前白鹭飞，桃花流水鳜鱼肥。",
         "青箬笠，绿蓑衣，斜风细雨不须归。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/84a494f/",
+      "tags": [
+        "田园",
+        "春天",
+        "垂钓",
+        "词",
+        "课标75首"
       ]
     },
     {
@@ -430,10 +683,19 @@
       "title": "塞下曲",
       "dynasty": "唐",
       "author": "卢纶",
-      "aliases": ["和张仆射塞下曲·其三"],
+      "aliases": [
+        "和张仆射塞下曲·其三"
+      ],
       "lines": [
         "月黑雁飞高，单于夜遁逃。",
         "欲将轻骑逐，大雪满弓刀。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/b7eae90/",
+      "tags": [
+        "边塞",
+        "战争",
+        "冬天",
+        "课标75首"
       ]
     },
     {
@@ -446,6 +708,13 @@
       "lines": [
         "湖光秋月两相和，潭面无风镜未磨。",
         "遥望洞庭山水翠，白银盘里一青螺。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/8a92bb1/",
+      "tags": [
+        "秋天",
+        "山水",
+        "月亮",
+        "课标75首"
       ]
     },
     {
@@ -454,10 +723,18 @@
       "title": "浪淘沙",
       "dynasty": "唐",
       "author": "刘禹锡",
-      "aliases": ["浪淘沙·九曲黄河万里沙"],
+      "aliases": [
+        "浪淘沙·九曲黄河万里沙"
+      ],
       "lines": [
         "九曲黄河万里沙，浪淘风簸自天涯。",
         "如今直上银河去，同到牵牛织女家。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/c319c0c/",
+      "tags": [
+        "山水",
+        "黄河",
+        "课标75首"
       ]
     },
     {
@@ -472,6 +749,14 @@
         "野火烧不尽，春风吹又生。",
         "远芳侵古道，晴翠接荒城。",
         "又送王孙去，萋萋满别情。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/dca8ec0/",
+      "tags": [
+        "送别",
+        "春天",
+        "草",
+        "生命",
+        "课标75首"
       ]
     },
     {
@@ -484,6 +769,13 @@
       "lines": [
         "小娃撑小艇，偷采白莲回。",
         "不解藏踪迹，浮萍一道开。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/6f2b477/",
+      "tags": [
+        "儿童",
+        "童趣",
+        "夏天",
+        "课标75首"
       ]
     },
     {
@@ -492,11 +784,21 @@
       "title": "忆江南",
       "dynasty": "唐",
       "author": "白居易",
-      "aliases": ["忆江南·江南好"],
+      "aliases": [
+        "忆江南·江南好"
+      ],
       "lines": [
         "江南好，风景旧曾谙。",
         "日出江花红胜火，春来江水绿如蓝。",
         "能不忆江南？"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/9669172/",
+      "tags": [
+        "江南",
+        "春天",
+        "怀念",
+        "词",
+        "课标75首"
       ]
     },
     {
@@ -509,6 +811,13 @@
       "lines": [
         "蓬头稚子学垂纶，侧坐莓苔草映身。",
         "路人借问遥招手，怕得鱼惊不应人。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/1d8d6f1/",
+      "tags": [
+        "儿童",
+        "童趣",
+        "垂钓",
+        "课标75首"
       ]
     },
     {
@@ -517,10 +826,19 @@
       "title": "悯农",
       "dynasty": "唐",
       "author": "李绅",
-      "aliases": ["悯农二首·其二"],
+      "aliases": [
+        "悯农二首·其二"
+      ],
       "lines": [
         "锄禾日当午，汗滴禾下土。",
         "谁知盘中餐，粒粒皆辛苦。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/5f3cd93/",
+      "tags": [
+        "劳动",
+        "农民",
+        "惜粮",
+        "课标75首"
       ]
     },
     {
@@ -529,10 +847,19 @@
       "title": "悯农",
       "dynasty": "唐",
       "author": "李绅",
-      "aliases": ["悯农二首·其一"],
+      "aliases": [
+        "悯农二首·其一"
+      ],
       "lines": [
         "春种一粒粟，秋收万颗子。",
         "四海无闲田，农夫犹饿死。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/aebfdde/",
+      "tags": [
+        "劳动",
+        "农民",
+        "悯农",
+        "课标75首"
       ]
     },
     {
@@ -545,6 +872,13 @@
       "lines": [
         "千山鸟飞绝，万径人踪灭。",
         "孤舟蓑笠翁，独钓寒江雪。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/689eacb/",
+      "tags": [
+        "冬天",
+        "雪",
+        "垂钓",
+        "课标75首"
       ]
     },
     {
@@ -557,6 +891,12 @@
       "lines": [
         "松下问童子，言师采药去。",
         "只在此山中，云深不知处。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/09c8974/",
+      "tags": [
+        "寻访",
+        "山林",
+        "课标75首"
       ]
     },
     {
@@ -569,6 +909,13 @@
       "lines": [
         "远上寒山石径斜，白云生处有人家。",
         "停车坐爱枫林晚，霜叶红于二月花。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/ac94142/",
+      "tags": [
+        "秋天",
+        "山水",
+        "枫叶",
+        "课标75首"
       ]
     },
     {
@@ -581,6 +928,13 @@
       "lines": [
         "清明时节雨纷纷，路上行人欲断魂。",
         "借问酒家何处有？牧童遥指杏花村。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/5f6d468/",
+      "tags": [
+        "清明",
+        "节日",
+        "春天",
+        "课标75首"
       ]
     },
     {
@@ -593,6 +947,13 @@
       "lines": [
         "千里莺啼绿映红，水村山郭酒旗风。",
         "南朝四百八十寺，多少楼台烟雨中。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/5b9dfb4/",
+      "tags": [
+        "春天",
+        "江南",
+        "山水",
+        "课标75首"
       ]
     },
     {
@@ -605,6 +966,13 @@
       "lines": [
         "不论平地与山尖，无限风光尽被占。",
         "采得百花成蜜后，为谁辛苦为谁甜？"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/bb0e829/",
+      "tags": [
+        "咏物",
+        "劳动",
+        "蜜蜂",
+        "课标75首"
       ]
     },
     {
@@ -617,6 +985,13 @@
       "lines": [
         "江上往来人，但爱鲈鱼美。",
         "君看一叶舟，出没风波里。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/bc58add/",
+      "tags": [
+        "劳动",
+        "悯农",
+        "渔民",
+        "课标75首"
       ]
     },
     {
@@ -629,6 +1004,13 @@
       "lines": [
         "爆竹声中一岁除，春风送暖入屠苏。",
         "千门万户曈曈日，总把新桃换旧符。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/dcb4593/",
+      "tags": [
+        "春节",
+        "元日",
+        "节日",
+        "课标75首"
       ]
     },
     {
@@ -641,6 +1023,13 @@
       "lines": [
         "京口瓜洲一水间，钟山只隔数重山。",
         "春风又绿江南岸，明月何时照我还？"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/4f4460b/",
+      "tags": [
+        "思乡",
+        "春天",
+        "月亮",
+        "课标75首"
       ]
     },
     {
@@ -649,10 +1038,18 @@
       "title": "书湖阴先生壁",
       "dynasty": "宋",
       "author": "王安石",
-      "aliases": ["书湖阴先生壁·其一"],
+      "aliases": [
+        "书湖阴先生壁·其一"
+      ],
       "lines": [
         "茅檐长扫净无苔，花木成畦手自栽。",
         "一水护田将绿绕，两山排闼送青来。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/1d8462f/",
+      "tags": [
+        "田园",
+        "山水",
+        "课标75首"
       ]
     },
     {
@@ -665,6 +1062,13 @@
       "lines": [
         "黑云翻墨未遮山，白雨跳珠乱入船。",
         "卷地风来忽吹散，望湖楼下水如天。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/2243dbc/",
+      "tags": [
+        "夏天",
+        "雨",
+        "西湖",
+        "课标75首"
       ]
     },
     {
@@ -673,10 +1077,18 @@
       "title": "饮湖上初晴后雨",
       "dynasty": "宋",
       "author": "苏轼",
-      "aliases": ["饮湖上初晴后雨二首·其二"],
+      "aliases": [
+        "饮湖上初晴后雨二首·其二"
+      ],
       "lines": [
         "水光潋滟晴方好，山色空蒙雨亦奇。",
         "欲把西湖比西子，淡妆浓抹总相宜。"
+      ],
+      "tags": [
+        "山水",
+        "西湖",
+        "雨",
+        "课标75首"
       ]
     },
     {
@@ -685,10 +1097,20 @@
       "title": "惠崇春江晚景",
       "dynasty": "宋",
       "author": "苏轼",
-      "aliases": ["惠崇春江晚景·其一", "惠崇春江晓景"],
+      "aliases": [
+        "惠崇春江晚景·其一",
+        "惠崇春江晓景"
+      ],
       "lines": [
         "竹外桃花三两枝，春江水暖鸭先知。",
         "蒌蒿满地芦芽短，正是河豚欲上时。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/4443f41/",
+      "tags": [
+        "春天",
+        "江南",
+        "动物",
+        "课标75首"
       ]
     },
     {
@@ -701,6 +1123,13 @@
       "lines": [
         "横看成岭侧成峰，远近高低各不同。",
         "不识庐山真面目，只缘身在此山中。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/f0964ed/",
+      "tags": [
+        "哲理",
+        "山水",
+        "观察",
+        "课标75首"
       ]
     },
     {
@@ -713,6 +1142,13 @@
       "lines": [
         "生当作人杰，死亦为鬼雄。",
         "至今思项羽，不肯过江东。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/f2c11ce/",
+      "tags": [
+        "爱国",
+        "咏史",
+        "气节",
+        "课标75首"
       ]
     },
     {
@@ -725,6 +1161,13 @@
       "lines": [
         "梅子黄时日日晴，小溪泛尽却山行。",
         "绿阴不减来时路，添得黄鹂四五声。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/ba4a309/",
+      "tags": [
+        "夏天",
+        "山水",
+        "旅途",
+        "课标75首"
       ]
     },
     {
@@ -737,6 +1180,12 @@
       "lines": [
         "死去元知万事空，但悲不见九州同。",
         "王师北定中原日，家祭无忘告乃翁。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/30a881c/",
+      "tags": [
+        "爱国",
+        "亲情",
+        "课标75首"
       ]
     },
     {
@@ -745,10 +1194,18 @@
       "title": "秋夜将晓出篱门迎凉有感",
       "dynasty": "宋",
       "author": "陆游",
-      "aliases": ["秋夜将晓出篱门迎凉有感·其二"],
+      "aliases": [
+        "秋夜将晓出篱门迎凉有感·其二"
+      ],
       "lines": [
         "三万里河东入海，五千仞岳上摩天。",
         "遗民泪尽胡尘里，南望王师又一年。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/2bb4287/",
+      "tags": [
+        "爱国",
+        "山水",
+        "课标75首"
       ]
     },
     {
@@ -757,10 +1214,20 @@
       "title": "四时田园杂兴",
       "dynasty": "宋",
       "author": "范成大",
-      "aliases": ["四时田园杂兴·其三十一"],
+      "aliases": [
+        "四时田园杂兴·其三十一"
+      ],
       "lines": [
         "昼出耘田夜绩麻，村庄儿女各当家。",
         "童孙未解供耕织，也傍桑阴学种瓜。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/1336a1a/",
+      "tags": [
+        "田园",
+        "劳动",
+        "儿童",
+        "夏天",
+        "课标75首"
       ]
     },
     {
@@ -769,10 +1236,18 @@
       "title": "四时田园杂兴",
       "dynasty": "宋",
       "author": "范成大",
-      "aliases": ["四时田园杂兴·其二十五"],
+      "aliases": [
+        "四时田园杂兴·其二十五"
+      ],
       "lines": [
         "梅子金黄杏子肥，麦花雪白菜花稀。",
         "日长篱落无人过，惟有蜻蜓蛱蝶飞。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/4153bfc/",
+      "tags": [
+        "田园",
+        "夏天",
+        "课标75首"
       ]
     },
     {
@@ -785,6 +1260,12 @@
       "lines": [
         "泉眼无声惜细流，树阴照水爱晴柔。",
         "小荷才露尖尖角，早有蜻蜓立上头。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/99847c1/",
+      "tags": [
+        "夏天",
+        "荷花",
+        "课标75首"
       ]
     },
     {
@@ -797,6 +1278,13 @@
       "lines": [
         "毕竟西湖六月中，风光不与四时同。",
         "接天莲叶无穷碧，映日荷花别样红。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/59b23b9/",
+      "tags": [
+        "夏天",
+        "荷花",
+        "西湖",
+        "课标75首"
       ]
     },
     {
@@ -809,6 +1297,12 @@
       "lines": [
         "胜日寻芳泗水滨，无边光景一时新。",
         "等闲识得东风面，万紫千红总是春。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/79f81b0/",
+      "tags": [
+        "春天",
+        "哲理",
+        "课标75首"
       ]
     },
     {
@@ -817,10 +1311,19 @@
       "title": "观书有感",
       "dynasty": "宋",
       "author": "朱熹",
-      "aliases": ["观书有感·其一"],
+      "aliases": [
+        "观书有感·其一"
+      ],
       "lines": [
         "半亩方塘一鉴开，天光云影共徘徊。",
         "问渠那得清如许？为有源头活水来。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/943ac55/",
+      "tags": [
+        "读书",
+        "劝学",
+        "哲理",
+        "课标75首"
       ]
     },
     {
@@ -833,6 +1336,12 @@
       "lines": [
         "山外青山楼外楼，西湖歌舞几时休？",
         "暖风熏得游人醉，直把杭州作汴州。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/031b119/",
+      "tags": [
+        "爱国",
+        "讽喻",
+        "课标75首"
       ]
     },
     {
@@ -845,6 +1354,12 @@
       "lines": [
         "应怜屐齿印苍苔，小扣柴扉久不开。",
         "春色满园关不住，一枝红杏出墙来。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/7845ffa/",
+      "tags": [
+        "春天",
+        "赏花",
+        "课标75首"
       ]
     },
     {
@@ -857,6 +1372,13 @@
       "lines": [
         "绿遍山原白满川，子规声里雨如烟。",
         "乡村四月闲人少，才了蚕桑又插田。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/8f39357/",
+      "tags": [
+        "田园",
+        "劳动",
+        "春天",
+        "课标75首"
       ]
     },
     {
@@ -869,6 +1391,12 @@
       "lines": [
         "我家洗砚池头树，朵朵花开淡墨痕。",
         "不要人夸好颜色，只留清气满乾坤。"
+      ],
+      "tags": [
+        "咏物",
+        "梅花",
+        "品格",
+        "课标75首"
       ]
     },
     {
@@ -881,6 +1409,13 @@
       "lines": [
         "千锤万凿出深山，烈火焚烧若等闲。",
         "粉骨碎身浑不怕，要留清白在人间。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/c48280d/",
+      "tags": [
+        "咏物",
+        "气节",
+        "石灰",
+        "课标75首"
       ]
     },
     {
@@ -893,6 +1428,13 @@
       "lines": [
         "咬定青山不放松，立根原在破岩中。",
         "千磨万击还坚劲，任尔东西南北风。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/327f0ca/",
+      "tags": [
+        "咏物",
+        "竹",
+        "坚韧",
+        "课标75首"
       ]
     },
     {
@@ -905,6 +1447,13 @@
       "lines": [
         "牧童骑黄牛，歌声振林樾。",
         "意欲捕鸣蝉，忽然闭口立。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/18a13e2/",
+      "tags": [
+        "儿童",
+        "童趣",
+        "牧童",
+        "课标75首"
       ]
     },
     {
@@ -917,6 +1466,13 @@
       "lines": [
         "草长莺飞二月天，拂堤杨柳醉春烟。",
         "儿童散学归来早，忙趁东风放纸鸢。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/2c39345/",
+      "tags": [
+        "春天",
+        "儿童",
+        "风筝",
+        "课标75首"
       ]
     },
     {
@@ -925,11 +1481,762 @@
       "title": "己亥杂诗",
       "dynasty": "清",
       "author": "龚自珍",
-      "aliases": ["己亥杂诗·其一百二十五"],
+      "aliases": [
+        "己亥杂诗·其一百二十五"
+      ],
       "lines": [
         "九州生气恃风雷，万马齐喑究可哀。",
         "我劝天公重抖擞，不拘一格降人才。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/172078f/",
+      "tags": [
+        "爱国",
+        "人才",
+        "改革",
+        "课标75首"
       ]
+    },
+    {
+      "id": "psp_076",
+      "sequence": 76,
+      "aliases": [],
+      "title": "画",
+      "author": "王维",
+      "dynasty": "唐",
+      "lines": [
+        "远看山有色，近听水无声。",
+        "春去花还在，人来鸟不惊。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/ac411ec/",
+      "tags": [
+        "绘画",
+        "山水",
+        "谜语",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_077",
+      "sequence": 77,
+      "aliases": [
+        "唐寅"
+      ],
+      "title": "画鸡",
+      "author": "唐伯虎",
+      "dynasty": "明",
+      "lines": [
+        "头上红冠不用裁，满身雪白走将来。",
+        "平生不敢轻言语，一叫千门万户开。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/dece85d/",
+      "tags": [
+        "动物",
+        "咏物",
+        "鸡",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_078",
+      "sequence": 78,
+      "aliases": [],
+      "title": "梅花",
+      "author": "王安石",
+      "dynasty": "宋",
+      "lines": [
+        "墙角数枝梅，凌寒独自开。",
+        "遥知不是雪，为有暗香来。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/76d4ae1/",
+      "tags": [
+        "冬天",
+        "梅花",
+        "品格",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_079",
+      "sequence": 79,
+      "aliases": [],
+      "title": "夜宿山寺",
+      "author": "李白",
+      "dynasty": "唐",
+      "lines": [
+        "危楼高百尺，手可摘星辰。",
+        "不敢高声语，恐惊天上人。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/3ceb10b/",
+      "tags": [
+        "山水",
+        "想象",
+        "山寺",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_080",
+      "sequence": 80,
+      "aliases": [],
+      "title": "舟夜书所见",
+      "author": "查慎行",
+      "dynasty": "清",
+      "lines": [
+        "月黑见渔灯，孤光一点萤。",
+        "微微风簇浪，散作满河星。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/6c93dc9/",
+      "tags": [
+        "夜景",
+        "江河",
+        "渔灯",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_081",
+      "sequence": 81,
+      "aliases": [],
+      "title": "赠刘景文",
+      "author": "苏轼",
+      "dynasty": "宋",
+      "lines": [
+        "荷尽已无擎雨盖，菊残犹有傲霜枝。",
+        "一年好景君须记，最是橙黄橘绿时。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/5d9b4ac/",
+      "tags": [
+        "秋天",
+        "友情",
+        "励志",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_082",
+      "sequence": 82,
+      "aliases": [],
+      "title": "夜书所见",
+      "author": "叶绍翁",
+      "dynasty": "宋",
+      "lines": [
+        "萧萧梧叶送寒声，江上秋风动客情。",
+        "知有儿童挑促织，夜深篱落一灯明。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/2d2b50a/",
+      "tags": [
+        "秋天",
+        "思乡",
+        "儿童",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_083",
+      "sequence": 83,
+      "aliases": [],
+      "title": "采莲曲",
+      "author": "王昌龄",
+      "dynasty": "唐",
+      "lines": [
+        "荷叶罗裙一色裁，芙蓉向脸两边开。",
+        "乱入池中看不见，闻歌始觉有人来。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/551211f/",
+      "tags": [
+        "夏天",
+        "采莲",
+        "荷花",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_084",
+      "sequence": 84,
+      "aliases": [],
+      "title": "大林寺桃花",
+      "author": "白居易",
+      "dynasty": "唐",
+      "lines": [
+        "人间四月芳菲尽，山寺桃花始盛开。",
+        "长恨春归无觅处，不知转入此中来。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/2617f2b/",
+      "tags": [
+        "春天",
+        "赏花",
+        "山水",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_085",
+      "sequence": 85,
+      "aliases": [],
+      "title": "暮江吟",
+      "author": "白居易",
+      "dynasty": "唐",
+      "lines": [
+        "一道残阳铺水中，半江瑟瑟半江红。",
+        "可怜九月初三夜，露似真珠月似弓。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/bad340c/",
+      "tags": [
+        "秋天",
+        "江河",
+        "月亮",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_086",
+      "sequence": 86,
+      "aliases": [],
+      "title": "雪梅",
+      "author": "卢梅坡",
+      "dynasty": "宋",
+      "lines": [
+        "梅雪争春未肯降，骚人阁笔费评章。",
+        "梅须逊雪三分白，雪却输梅一段香。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/13e0eb2/",
+      "tags": [
+        "冬天",
+        "梅花",
+        "雪",
+        "哲理",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_087",
+      "sequence": 87,
+      "aliases": [],
+      "title": "嫦娥",
+      "author": "李商隐",
+      "dynasty": "唐",
+      "lines": [
+        "云母屏风烛影深，长河渐落晓星沉。",
+        "嫦娥应悔偷灵药，碧海青天夜夜心。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/b341c34/",
+      "tags": [
+        "神话",
+        "月亮",
+        "中秋素材",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_088",
+      "sequence": 88,
+      "aliases": [],
+      "title": "宿新市徐公店",
+      "author": "杨万里",
+      "dynasty": "宋",
+      "lines": [
+        "篱落疏疏一径深，树头新绿未成阴。",
+        "儿童急走追黄蝶，飞入菜花无处寻。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/2dd2173/",
+      "tags": [
+        "春天",
+        "儿童",
+        "田园",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_089",
+      "sequence": 89,
+      "aliases": [],
+      "title": "清平乐·村居",
+      "author": "辛弃疾",
+      "dynasty": "宋",
+      "lines": [
+        "茅檐低小，溪上青青草。醉里吴音相媚好，白发谁家翁媪？",
+        "大儿锄豆溪东，中儿正织鸡笼。最喜小儿亡赖，溪头卧剥莲蓬。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/10b8c3d/",
+      "tags": [
+        "儿童",
+        "田园",
+        "亲情",
+        "词",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_090",
+      "sequence": 90,
+      "aliases": [],
+      "title": "独坐敬亭山",
+      "author": "李白",
+      "dynasty": "唐",
+      "lines": [
+        "众鸟高飞尽，孤云独去闲。",
+        "相看两不厌，只有敬亭山。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/7c55426/",
+      "tags": [
+        "山水",
+        "孤独",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_091",
+      "sequence": 91,
+      "aliases": [],
+      "title": "乞巧",
+      "author": "林杰",
+      "dynasty": "唐",
+      "lines": [
+        "七夕今宵看碧霄，牵牛织女渡河桥。",
+        "家家乞巧望秋月，穿尽红丝几万条。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/cdf026c/",
+      "tags": [
+        "七夕",
+        "节日",
+        "乞巧",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_092",
+      "sequence": 92,
+      "aliases": [],
+      "title": "山居秋暝",
+      "author": "王维",
+      "dynasty": "唐",
+      "lines": [
+        "空山新雨后，天气晚来秋。",
+        "明月松间照，清泉石上流。",
+        "竹喧归浣女，莲动下渔舟。",
+        "随意春芳歇，王孙自可留。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/440dd75/",
+      "tags": [
+        "秋天",
+        "山水",
+        "田园",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_093",
+      "sequence": 93,
+      "aliases": [],
+      "title": "长相思·山一程",
+      "author": "纳兰性德",
+      "dynasty": "清",
+      "lines": [
+        "山一程，水一程，身向榆关那畔行，夜深千帐灯。",
+        "风一更，雪一更，聒碎乡心梦不成，故园无此声。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/7029835/",
+      "tags": [
+        "思乡",
+        "边塞",
+        "词",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_094",
+      "sequence": 94,
+      "aliases": [],
+      "title": "观书有感二首·其二",
+      "author": "朱熹",
+      "dynasty": "宋",
+      "lines": [
+        "昨夜江边春水生，艨艟巨舰一毛轻。",
+        "向来枉费推移力，此日中流自在行。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/640172c/",
+      "tags": [
+        "读书",
+        "哲理",
+        "学习",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_095",
+      "sequence": 95,
+      "aliases": [],
+      "title": "稚子弄冰",
+      "author": "杨万里",
+      "dynasty": "宋",
+      "lines": [
+        "稚子金盆脱晓冰，彩丝穿取当银钲。",
+        "敲成玉磬穿林响，忽作玻璃碎地声。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/eb50dd5/",
+      "tags": [
+        "儿童",
+        "童趣",
+        "冬天",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_096",
+      "sequence": 96,
+      "aliases": [],
+      "title": "村晚",
+      "author": "雷震",
+      "dynasty": "宋",
+      "lines": [
+        "草满池塘水满陂，山衔落日浸寒漪。",
+        "牧童归去横牛背，短笛无腔信口吹。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/953cfcb/",
+      "tags": [
+        "田园",
+        "牧童",
+        "傍晚",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_097",
+      "sequence": 97,
+      "aliases": [],
+      "title": "鸟鸣涧",
+      "author": "王维",
+      "dynasty": "唐",
+      "lines": [
+        "人闲桂花落，夜静春山空。",
+        "月出惊山鸟，时鸣春涧中。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/0a0cf85/",
+      "tags": [
+        "春天",
+        "山水",
+        "月亮",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_098",
+      "sequence": 98,
+      "aliases": [],
+      "title": "从军行",
+      "author": "王昌龄",
+      "dynasty": "唐",
+      "lines": [
+        "青海长云暗雪山，孤城遥望玉门关。",
+        "黄沙百战穿金甲，不破楼兰终不还。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/aaad75e/",
+      "tags": [
+        "边塞",
+        "爱国",
+        "战争",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_099",
+      "sequence": 99,
+      "aliases": [],
+      "title": "宿建德江",
+      "author": "孟浩然",
+      "dynasty": "唐",
+      "lines": [
+        "移舟泊烟渚，日暮客愁新。",
+        "野旷天低树，江清月近人。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/cb40448/",
+      "tags": [
+        "思乡",
+        "羁旅",
+        "月亮",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_100",
+      "sequence": 100,
+      "aliases": [],
+      "title": "西江月·夜行黄沙道中",
+      "author": "辛弃疾",
+      "dynasty": "宋",
+      "lines": [
+        "明月别枝惊鹊，清风半夜鸣蝉。稻花香里说丰年，听取蛙声一片。",
+        "七八个星天外，两三点雨山前。旧时茅店社林边，路转溪桥忽见。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/39f9dfd/",
+      "tags": [
+        "夏天",
+        "田园",
+        "丰收",
+        "词",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_101",
+      "sequence": 101,
+      "aliases": [],
+      "title": "过故人庄",
+      "author": "孟浩然",
+      "dynasty": "唐",
+      "lines": [
+        "故人具鸡黍，邀我至田家。",
+        "绿树村边合，青山郭外斜。",
+        "开轩面场圃，把酒话桑麻。",
+        "待到重阳日，还来就菊花。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/ec01946/",
+      "tags": [
+        "友情",
+        "田园",
+        "重阳",
+        "节日",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_102",
+      "sequence": 102,
+      "aliases": [],
+      "title": "寒食",
+      "author": "韩翃",
+      "dynasty": "唐",
+      "lines": [
+        "春城无处不飞花，寒食东风御柳斜。",
+        "日暮汉宫传蜡烛，轻烟散入五侯家。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/1c5f8f2/",
+      "tags": [
+        "寒食",
+        "节日",
+        "春天",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_103",
+      "sequence": 103,
+      "aliases": [],
+      "title": "迢迢牵牛星",
+      "author": "佚名",
+      "dynasty": "两汉",
+      "lines": [
+        "迢迢牵牛星，皎皎河汉女。",
+        "纤纤擢素手，札札弄机杼。",
+        "终日不成章，泣涕零如雨。",
+        "河汉清且浅，相去复几许？",
+        "盈盈一水间，脉脉不得语。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/0ff14e0/",
+      "tags": [
+        "七夕",
+        "神话",
+        "思念",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_104",
+      "sequence": 104,
+      "aliases": [],
+      "title": "十五夜望月",
+      "author": "王建",
+      "dynasty": "唐",
+      "lines": [
+        "中庭地白树栖鸦，冷露无声湿桂花。",
+        "今夜月明人尽望，不知秋思落谁家？"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/4624da8/",
+      "tags": [
+        "中秋",
+        "节日",
+        "月亮",
+        "思乡",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_105",
+      "sequence": 105,
+      "aliases": [],
+      "title": "马诗",
+      "author": "李贺",
+      "dynasty": "唐",
+      "lines": [
+        "大漠沙如雪，燕山月似钩。",
+        "何当金络脑，快走踏清秋。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/1c6def1/",
+      "tags": [
+        "咏物",
+        "马",
+        "抱负",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_106",
+      "sequence": 106,
+      "aliases": [],
+      "title": "采薇（节选）",
+      "author": "佚名",
+      "dynasty": "先秦",
+      "lines": [
+        "昔我往矣，杨柳依依。",
+        "今我来思，雨雪霏霏。",
+        "行道迟迟，载渴载饥。",
+        "我心伤悲，莫知我哀！"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/c5e83ed/",
+      "tags": [
+        "思乡",
+        "战争",
+        "诗经",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_107",
+      "sequence": 107,
+      "aliases": [],
+      "title": "闻官军收河南河北",
+      "author": "杜甫",
+      "dynasty": "唐",
+      "lines": [
+        "剑外忽传收蓟北，初闻涕泪满衣裳。",
+        "却看妻子愁何在，漫卷诗书喜欲狂。",
+        "白日放歌须纵酒，青春作伴好还乡。",
+        "即从巴峡穿巫峡，便下襄阳向洛阳。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/8ff9e79/",
+      "tags": [
+        "爱国",
+        "返乡",
+        "喜悦",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_108",
+      "sequence": 108,
+      "aliases": [],
+      "title": "卜算子·送鲍浩然之浙东",
+      "author": "王观",
+      "dynasty": "宋",
+      "lines": [
+        "水是眼波横，山是眉峰聚。欲问行人去那边，眉眼盈盈处。",
+        "才始送春归，又送君归去。若到江南赶上春，千万和春住。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/f3135f7/",
+      "tags": [
+        "送别",
+        "春天",
+        "友情",
+        "词",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_109",
+      "sequence": 109,
+      "aliases": [],
+      "title": "浣溪沙·游蕲水清泉寺",
+      "author": "苏轼",
+      "dynasty": "宋",
+      "lines": [
+        "山下兰芽短浸溪，松间沙路净无泥。萧萧暮雨子规啼。",
+        "谁道人生无再少，门前流水尚能西。休将白发唱黄鸡。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/48abcc8/",
+      "tags": [
+        "春天",
+        "乐观",
+        "哲理",
+        "词",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_110",
+      "sequence": 110,
+      "aliases": [],
+      "title": "清平乐·春归何处",
+      "author": "黄庭坚",
+      "dynasty": "宋",
+      "lines": [
+        "春归何处？寂寞无行路。若有人知春去处，唤取归来同住。",
+        "春无踪迹谁知？除非问取黄鹂。百啭无人能解，因风飞过蔷薇。"
+      ],
+      "source_url": "https://www.gushiwenku.cn/shiwen/158b3ab/",
+      "tags": [
+        "惜春",
+        "春天",
+        "词",
+        "教材补充"
+      ]
+    },
+    {
+      "id": "psp_111",
+      "sequence": 111,
+      "title": "望月怀远",
+      "author": "张九龄",
+      "dynasty": "唐",
+      "aliases": [
+        "望月怀古"
+      ],
+      "lines": [
+        "海上生明月，天涯共此时。",
+        "情人怨遥夜，竟夕起相思。",
+        "灭烛怜光满，披衣觉露滋。",
+        "不堪盈手赠，还寝梦佳期。"
+      ],
+      "tags": [
+        "中秋素材",
+        "月亮",
+        "怀远",
+        "思念",
+        "团圆",
+        "课外拓展"
+      ],
+      "source_url": "https://zh.wikisource.org/zh-hans/望月懷遠"
+    },
+    {
+      "id": "psp_112",
+      "sequence": 112,
+      "title": "水调歌头·明月几时有",
+      "author": "苏轼",
+      "dynasty": "宋",
+      "aliases": [
+        "水调歌头",
+        "明月几时有"
+      ],
+      "lines": [
+        "丙辰中秋，欢饮达旦，大醉，作此篇，兼怀子由。",
+        "明月几时有？把酒问青天。",
+        "不知天上宫阙，今夕是何年。",
+        "我欲乘风归去，又恐琼楼玉宇，高处不胜寒。",
+        "起舞弄清影，何似在人间！",
+        "转朱阁，低绮户，照无眠。",
+        "不应有恨，何事长向别时圆？",
+        "人有悲欢离合，月有阴晴圆缺，此事古难全。",
+        "但愿人长久，千里共婵娟。"
+      ],
+      "tags": [
+        "中秋",
+        "节日",
+        "月亮",
+        "亲情",
+        "思念",
+        "团圆",
+        "词",
+        "课外拓展"
+      ],
+      "source_url": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/recommended-passages/ks3_17_text.pdf"
     }
   ]
 }

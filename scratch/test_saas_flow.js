@@ -1,3 +1,4 @@
+throw new Error("历史测试脚本已停用：它会改写项目数据且使用旧接口约定。请运行 npm test，使用隔离数据库验证当前版本。");
 import { spawn } from "node:child_process";
 import http from "node:http";
 import path from "node:path";

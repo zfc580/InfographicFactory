@@ -6,7 +6,7 @@ import mammoth from "mammoth";
 import { GoogleGenAI } from "@google/genai";
 import https from "node:https";
 
-const MIN_TOTAL_CHARS = 50;
+
 
 export async function parseDocument(filePath, originalName) {
   const ext = path.extname(originalName).toLowerCase();
@@ -71,29 +71,29 @@ function normalizeText(text) {
   return text.trim();
 }
 
+export function countCharacters(text) {
+  return Array.from(String(text).replace(/\s/gu, "")).length;
+}
+
 export async function splitIntoModules(text, apiKey) {
+  text = normalizeText(String(text));
   const warnings = [];
-
-  if (text.length < MIN_TOTAL_CHARS) {
-    warnings.push("文档内容过少（不足50字），无法进行处理，请补充更多内容。");
-    return { modules: [], warnings };
+  const count = countCharacters(text);
+  if (!count) return { modules: [], warnings: ["请先输入内容。"] };
+  if (count > 12000) throw new Error("内容超过12000字，请分批导入；原文不会被静默截断。");
+  // Short sources are never sent to a splitting model. Preserve the full source.
+  if (count <= 500) {
+    return {
+      mode: "single_summary", sourceCharCount: count,
+      modules: [{ id: "custom_001", title: text.split(/[。！？\n]/u)[0].slice(0, 24) || "一图读懂",
+        content: text, charCount: count, mode: "single_summary" }],
+      warnings: [`原文${count}字 · 单图概括：保留原文作为依据，生成时提炼标题、要点与图示，不拆页、不扩写。`]
+    };
   }
-
   if (apiKey) {
-    try {
-      return await aiSplit(text, apiKey, warnings);
-    } catch (error) {
-      warnings.push(`AI 拆分失败，已回退到基础拆分：${error.message}`);
-    }
-  } else {
-    // No API key: use basic split but inform the user clearly
-    warnings.push(
-      "⚠️ 当前未配置 API Key，已使用基础段落拆分。" +
-      "如需 AI 智能主题提炼拆分（按语义自动归纳模块、浓缩内容），" +
-      "请点击右上角「⚙ 模型设置」，填写 Gemini API Key 并保存后再试。"
-    );
-  }
-
+    try { return await aiSplit(text, apiKey, warnings); }
+    catch { warnings.push("智能整理暂不可用，已按原文分段保留内容，没有扩写。"); }
+  } else warnings.push("已按原文分段整理，没有扩写。");
   return basicSplit(text, warnings);
 }
 
@@ -158,7 +158,8 @@ async function aiSplit(text, apiKey, warnings) {
 
 - 每个模块应该是一个**独立、完整、自包含**的知识单元
 - 模块之间**不重叠**，内容不重复
-- 每个模块的内容控制在 **100-600 字**之间
+- 最多输出 ${Math.ceil(countCharacters(text) / 500)} 个模块。所有模块正文总字数不得超过原文字数。只压缩归纳，不补充背景、例子、建议或原文之外的事实。
+- 每个模块以简短要点为主，宁可少分，不要为了凑数量扩写。
 - 如果某段内容太短（不足100字），尝试与相关内容合并
 - 如果某段内容太长（超过600字），提炼核心要点进行浓缩
 - 模块标题应该**简洁明确**，能概括该模块的核心内容
@@ -173,7 +174,7 @@ async function aiSplit(text, apiKey, warnings) {
   "modules": [
     {
       "title": "模块标题",
-      "content": "模块的完整内容（100-600字）"
+      "content": "依据原文压缩后的内容，不扩写"
     }
   ]
 }
@@ -242,7 +243,12 @@ ${truncatedText}`;
     }
   }
 
-  const rawModules = parsed.modules || [];
+  const rawModules = parsed.modules;
+  if (!Array.isArray(rawModules) || rawModules.length > Math.ceil(countCharacters(text) / 500)
+      || rawModules.some(m => typeof m.content !== "string" || typeof m.title !== "string")
+      || rawModules.reduce((n, m) => n + countCharacters(m.content), 0) > countCharacters(text)) {
+    throw new Error("整理结果超过原文预算");
+  }
 
   if (rawModules.length === 0) {
     warnings.push("AI 未能识别出有效的内容模块，已回退到基础拆分。");
@@ -257,7 +263,7 @@ ${truncatedText}`;
       id,
       title: title.length > 50 ? title.slice(0, 50) + "..." : title,
       content,
-      charCount: content.length
+      charCount: countCharacters(content)
     };
   }).filter((mod) => mod.content.length >= 10);
 
@@ -295,7 +301,7 @@ function basicSplit(text, warnings) {
       id,
       title,
       content: chunk,
-      charCount: chunk.length
+      charCount: countCharacters(chunk)
     };
   });
 

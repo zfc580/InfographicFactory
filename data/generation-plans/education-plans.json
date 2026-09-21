@@ -232,9 +232,9 @@
   {
     "id": "custom_single_page",
     "contentPackIds": ["custom"],
-    "name": "自定义内容信息图",
+    "name": "一图读懂",
     "purpose": "explain",
-    "description": "将用户上传或输入的自定义内容按模块生成信息图，每个模块对应一张图，适合知识总结、报告摘要、课程笔记等场景。",
+    "description": "500字以内合成一张视觉摘要；长文按主题整理，保留原意、不扩写。",
     "suitableFor": "自定义上传文件、粘贴内容、通用信息图",
     "defaultStyleId": "fresh_textbook",
     "includedFields": ["标题", "核心内容", "摘要要点"],
@@ -242,7 +242,7 @@
       {
         "id": "main",
         "name": "内容图",
-        "instruction": "根据以下自定义内容生成一张信息图，突出核心要点和标题，排版清晰美观，内容精炼易读。"
+        "instruction": "以原文为唯一依据，提炼简短标题、1—4条要点及对应图示，生成一张图文结合的视觉摘要。"
       }
     ]
   }

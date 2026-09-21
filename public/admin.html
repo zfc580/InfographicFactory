@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>账号与邀请码 · 图知工作台</title><link rel="stylesheet" href="/styles.css"></head>
+<body class="admin-page">
+  <main class="admin-shell">
+    <header class="topbar"><div class="brand-block"><p class="eyebrow">INFOGRAPHIC FACTORY / ADMIN</p><h1>账号与邀请码</h1><p class="brand-subtitle">管理邀请名额，为创作者补充积分。</p></div><a href="/" class="secondary-button">返回工作台</a></header>
+    <section id="adminGate" class="panel admin-gate"><h2>进入管理工作台</h2><p class="muted">使用独立管理密钥验证身份。密钥仅在本页内存中使用，关闭页面即清除。</p><form id="adminLogin"><label>管理密钥<input id="adminToken" type="password" required autocomplete="off" placeholder="输入管理员专属密钥"></label><button class="primary-button">验证并进入</button></form></section>
+    <p id="adminMessage" role="status" aria-live="polite"></p>
+    <div id="adminContent" hidden>
+      <section class="panel"><div class="panel-heading"><div><p class="section-index">01</p><h2>注册账号</h2></div><button id="refreshAdmin" class="secondary-button">刷新数据</button></div><p class="muted">加分后立即生效。用户的工作台会自动更新余额。</p><label class="admin-search">查找账号<input id="userSearch" type="search" placeholder="搜索用户名"></label><div class="table-scroll"><table><thead><tr><th>账号</th><th>当前积分</th><th>注册时间</th><th>操作</th></tr></thead><tbody id="userRows"></tbody></table></div></section>
+      <section class="panel"><div class="panel-heading"><div><p class="section-index">02</p><h2>一次性邀请码</h2></div><span id="codeCount" class="counter"></span></div><p class="muted">一个邀请码限注册一个账号，请定向分发。</p><div id="unusedCodes" class="code-grid"></div><details><summary>查看已使用邀请码</summary><div id="usedCodes" class="table-scroll"></div></details></section>
+      <section class="panel"><h2>最近积分调整</h2><div class="table-scroll"><table><thead><tr><th>账号</th><th>增加积分</th><th>备注</th><th>时间</th></tr></thead><tbody id="adjustmentRows"></tbody></table></div></section>
+    </div>
+  </main>
+  <div id="pointsModal" class="modal-backdrop" hidden><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="pointsTitle"><div class="modal-heading"><h2 id="pointsTitle">增加积分</h2><button id="closePoints" class="icon-button" aria-label="关闭">×</button></div><p id="pointsUser" class="muted"></p><form id="pointsForm" class="form-grid"><label>增加积分<input id="pointsAmount" type="number" min="1" max="100000" step="1" value="100" required></label><label>备注<input id="pointsReason" type="text" minlength="2" maxlength="200" required placeholder="例如：内测补充、人工充值"></label><p id="pointsPreview" class="muted"></p><p id="pointsError" role="alert"></p><button id="submitPoints" class="primary-button">确认增加积分</button></form></section></div>
+  <script src="/admin.js" type="module"></script>
+</body></html>

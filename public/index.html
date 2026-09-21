@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>教育信息图批量工作台</title>
-    <link rel="stylesheet" href="/styles.css" />
+    <title>图知 · 信息图工作台</title>
+    <link rel="stylesheet" href="/styles.css" /><link rel="stylesheet" href="/sage.css" /><link rel="stylesheet" href="/assets/icons/style.css" />
   </head>
   <body>
     <div class="app-shell" data-mobile-tab="content">
       <header class="topbar">
         <div class="brand-block">
           <p class="eyebrow">Infographic Factory</p>
-          <h1>教育信息图批量工作台</h1>
-          <p class="brand-subtitle">把古诗、数学知识点和练习素材批量转成统一风格的发布图片。</p>
+          <h1><i class="ph ph-plant brand-mark" aria-hidden="true"></i>图知 · 信息图工作台</h1>
+          <p class="brand-subtitle">让知识，被一眼读懂。把文字变成值得收藏的图文卡片。</p>
         </div>
         <div class="overview-strip" aria-label="当前工作台概览">
           <div class="overview-card">
@@ -28,6 +28,16 @@
             <strong id="outputStat">0 张</strong>
           </div>
         </div>
+      <div class="source-tabs-row" aria-label="数据源类型切换区">
+        <div class="source-tabs-shell">
+          <div class="source-tabs" role="tablist" aria-label="数据源类型">
+            <button id="presetContentTab" class="source-tab active" type="button" role="tab" aria-selected="true">预制内容</button>
+            <button id="customContentTab" class="source-tab" type="button" role="tab" aria-selected="false">自定义内容</button>
+          </div>
+          <span class="source-tabs-hint">选择内容 → 设置风格 → 生成图片</span>
+        </div>
+      </div>
+
         <div class="topbar-actions">
           <!-- Auth indicator block -->
           <div id="userProfile" class="user-profile-widget" style="display: inline-flex; align-items: center; gap: 10px; font-size: 13px; margin-right: 8px;">
@@ -47,17 +57,14 @@
         </div>
       </header>
 
-      <div class="source-tabs-row" aria-label="数据源类型切换区">
-        <div class="source-tabs-shell">
-          <div class="source-tabs" role="tablist" aria-label="数据源类型">
-            <button id="presetContentTab" class="source-tab active" type="button" role="tab" aria-selected="true">预制内容</button>
-            <button id="customContentTab" class="source-tab" type="button" role="tab" aria-selected="false">自定义内容</button>
-          </div>
-          <span class="source-tabs-hint">切换下方 01-03 内容工作区</span>
-        </div>
-      </div>
-
       <main class="workspace">
+        <aside id="pageOutline" class="panel page-outline" hidden>
+          <div class="panel-heading"><h2>页面大纲</h2><span id="outlineCount" class="muted">1 张</span></div>
+          <div id="pageList" class="page-list"></div>
+          <button id="addPage" class="secondary-button full-width" type="button">添加一页</button>
+          <img class="outline-landscape" src="/assets/sage-landscape.png" alt="" />
+          <p class="outline-note">一张图，一件事。<br>让知识更生动地传播。</p>
+        </aside>
         <section class="source-workspace" aria-label="数据源工作区">
           <div id="presetContentPane" class="source-pane active" role="tabpanel" aria-labelledby="presetContentTab">
             <section class="panel list-panel" aria-labelledby="listTitle">
@@ -82,7 +89,7 @@
                 <!-- Single search box and button row -->
                 <div class="filter-grid compact-filters">
                   <div class="search-field-wrapper" style="flex: 1;">
-                    <input id="searchInput" type="search" placeholder="输入标题、标签或正文关键词" style="width: 100%; height: 40px;" />
+                    <input id="searchInput" type="search" aria-label="搜索标题、作者、主题或诗句" placeholder="搜索中秋、春天、李白或诗句" style="width: 100%; height: 40px;" />
                   </div>
                   <!-- Keep these hidden so JS bindings do not throw -->
                   <label style="display: none;">
@@ -93,19 +100,14 @@
                     <span>年级</span>
                     <select id="gradeFilter"></select>
                   </label>
-                  <label style="display: none;">
-                    <span>生成状态</span>
-                    <select id="generatedFilter">
-                      <option value="all">全部</option>
-                      <option value="ungenerated">未生成</option>
-                      <option value="generated">已生成</option>
-                    </select>
-                  </label>
                   <button id="searchButton" class="secondary-button search-button" type="button">搜索</button>
                 </div>
 
+                <div id="topicShortcuts" class="topic-shortcuts" aria-label="常用搜索主题">
+                  <button type="button" data-topic="">全部</button><button type="button" data-topic="中秋">中秋</button><button type="button" data-topic="节日">节日</button><button type="button" data-topic="春天">春天</button><button type="button" data-topic="思乡">思乡</button><button type="button" data-topic="送别">送别</button>
+                </div>
                 <div class="list-toolbar">
-                  <span id="itemMeta" class="muted">等待加载</span>
+                  <span id="itemMeta" class="muted" aria-live="polite">等待加载</span><button id="selectVisible" type="button" class="text-button">全选结果</button><button id="clearSelected" type="button" class="text-button">清空选择</button>
                 </div>
 
                 <div id="itemList" class="item-list" aria-live="polite"></div>
@@ -120,49 +122,42 @@
                   <p class="section-index" id="indexCustom">01</p>
                   <h2 id="customTitle">自定义内容</h2>
                 </div>
-                <span id="customItemCount" class="counter">0 个模块</span>
+                <span id="customItemCount" class="counter" hidden>0 张图</span><button id="bulkPages" class="secondary-button compact" type="button"><i class="ph ph-copy" aria-hidden="true"></i> 批量粘贴分页内容</button>
               </div>
 
-              <p class="custom-mode-hint">选择以下任一方式导入内容，系统将自动拆分为可生成的模块。</p>
-
-              <div class="custom-input-cards">
-                <div class="custom-input-card">
-                  <div class="custom-input-card-header">
-                    <span class="custom-input-card-icon">📄</span>
-                    <div>
-                      <h3>上传文件</h3>
-                      <p class="custom-hint">支持 PDF、Markdown、Word (.docx)、TXT，最大 5MB</p>
-                    </div>
-                  </div>
-                  <div class="upload-drop-zone" id="uploadDropZone">
-                    <input type="file" id="fileInput" accept=".pdf,.md,.docx,.txt" hidden />
-                    <span class="upload-icon">+</span>
-                    <span>点击或拖拽文件到此处</span>
-                  </div>
-                  <div id="uploadStatus" class="upload-status"></div>
+              <div class="content-controls">
+                <div><h3>内容来源</h3><p class="custom-hint">选择一种来源即可</p>
+                  <div class="choice-row" aria-label="内容来源"><button type="button" id="sourceText" aria-pressed="true">输入文字</button><button type="button" id="sourceFile" aria-pressed="false">上传文件</button></div>
                 </div>
-
-                <div class="custom-input-divider">
-                  <span>或</span>
+                <div><h3>制作模式</h3><p class="custom-hint" id="modeDescription">每页对应一张图片</p>
+                  <div class="choice-row" aria-label="制作模式"><button type="button" id="modeAuto" aria-pressed="false">自动整理</button><button type="button" id="modePages" aria-pressed="true">按页制作</button></div>
                 </div>
-
-                <div class="custom-input-card">
-                  <div class="custom-input-card-header">
-                    <span class="custom-input-card-icon">✏️</span>
-                    <div>
-                      <h3>直接编辑</h3>
-                      <p class="custom-hint">粘贴或输入内容，点击下方按钮拆分</p>
-                    </div>
-                  </div>
-                  <textarea id="customTextarea" placeholder="在此输入或粘贴内容...&#10;&#10;系统会根据内容量自动拆分，每个模块生成一张图片。&#10;内容过少（不足50字）时会提示无法处理。"></textarea>
-                  <button id="parseTextButton" class="secondary-button full-width" type="button">解析并拆分</button>
-                </div>
+                <label id="pageCountLabel"><span>图片数量</span><input id="pageCount" type="number" min="1" max="50" value="1" aria-label="图片数量" /><small>1—50 张，按顺序输出</small></label>
               </div>
-
+              <div id="fileSourcePanel" hidden>
+                <p class="custom-hint">支持 PDF、Markdown、Word、TXT，最大 5MB。按页制作时，第一行是标题，每页以单独一行 --- 分隔。</p>
+                <button type="button" class="upload-drop-zone" id="uploadDropZone">选择或拖入文件</button>
+                <input type="file" id="fileInput" accept=".pdf,.md,.docx,.txt" hidden />
+                <div id="uploadStatus" class="upload-status"></div>
+              </div>
+              <div id="autoTextPanel" hidden>
+                <label for="customTextarea">原始内容</label>
+                <textarea id="customTextarea" placeholder="输入或粘贴原文。500字以内生成一张视觉摘要，保留原意，不扩写。"></textarea>
+                <p id="sourceCharCount" class="source-count">0 字 · 单张视觉摘要</p>
+                <button id="parseTextButton" class="secondary-button full-width" type="button">整理成图</button>
+              </div>
+              <div id="pageEditor">
+                <div class="editor-toolbar"><span id="editingPageLabel">第 1 张</span><div><button id="pageUp" type="button" class="ghost-button compact">上移</button><button id="pageDown" type="button" class="ghost-button compact">下移</button><button id="pageDelete" type="button" class="ghost-button compact">删除此页</button></div></div>
+                <label>图片标题<input id="pageTitle" maxlength="100" placeholder="这一张图片讲什么？" /></label>
+                <label>图片正文<textarea id="pageBody" maxlength="15000" placeholder="填写这一张图片需要呈现的完整内容。不会被自动拆成多张图片。"></textarea></label>
+                <p id="pageWordCount" class="source-count">0 字</p>
+                <label>画面说明 <small>（选填，不作为图片正文）</small><textarea id="pageVisual" maxlength="2000" placeholder="例如：用三个插画场景表达要点，保留清晰的标题和短句。"></textarea></label>
+                <p class="editor-note">每页对应一张图。正文较长时建议自行精简，避免图片中文字过密。</p>
+              </div>
               <div id="customWarnings" class="custom-warnings"></div>
 
-              <div id="customModuleList" class="custom-module-list">
-                <div class="list-empty">上传文件或输入内容后，拆分结果会显示在这里</div>
+              <div id="customModuleList" class="custom-module-list" hidden>
+                <div class="list-empty">上传文件或输入内容后，待生成的图文内容会显示在这里</div>
               </div>
             </section>
           </div>
@@ -190,7 +185,16 @@
             </div>
 
             <div class="settings-stack">
+              <label class="compact-setting">AI 生图模型<select id="seriesModel"><option value="gpt-image-2.5-flare">GPT IMAGE 2.5 · 默认 · 10 积分/张（暂定）</option><option value="gpt-image-2">GPT IMAGE 2 · 10 积分/张</option><option value="z-image-turbo">Z Image Turbo</option></select></label>
+              <label class="compact-setting">图片比例<select id="seriesRatio"><option value="3:4">3:4（竖版）</option><option value="9:16">9:16（长图）</option><option value="4:3">4:3（横版）</option><option value="16:9">16:9（宽屏）</option><option value="1:1">1:1（方图）</option></select></label>
+              <label class="compact-setting">图片分辨率<select id="seriesSize"><option value="1K">1K · 日常发布</option><option value="2K">2K · 更清晰</option><option value="4K">4K · 精细画面</option></select></label>
+              <label class="compact-style-select">视觉风格<select id="compactStyleSelect"></select></label>
               <div id="runSummary" class="run-summary"></div>
+              <div id="modelSection" style="display: none;">
+                <h3 class="setting-title">AI生图模型</h3>
+                <div id="modelGroup" class="resolution-group" role="radiogroup"></div>
+              </div>
+
 
               <div>
                 <h3 class="setting-title">视觉风格</h3>
@@ -207,16 +211,13 @@
                 <div id="imageSizeGroup" class="resolution-group" role="radiogroup"></div>
               </div>
 
-              <div id="modelSection" style="display: none;">
-                <h3 class="setting-title">AI生图模型</h3>
-                <div id="modelGroup" class="resolution-group" role="radiogroup"></div>
-              </div>
 
               <label style="display: none;">
                 <span>本地输出目录</span>
                 <input id="outputDirInput" type="text" placeholder="例如 E:\AISpace2\InfographicFactory\output" />
               </label>
             </div>
+            <figure class="style-example"><figcaption>绘本风格示意 · 非生成结果</figcaption><img src="/assets/sage-moon-style.png" alt="柔和绘本示意：家人在庭院里赏月" /></figure>
           </section>
         </section>
 
@@ -254,6 +255,8 @@
           </section>
         </aside>
       </main>
+      <div id="seriesActions" class="series-actions" hidden><button id="generateCurrent" type="button" class="secondary-button">仅生成当前页</button><span id="seriesCost" class="muted"></span><button id="generateSeries" type="button" class="primary-button">生成整套</button><button id="generateAuto" type="button" class="primary-button" hidden>生成已选图片</button></div>
+      <dialog id="bulkDialog" class="bulk-dialog"><form method="dialog"><h2>批量粘贴分页内容</h2><p>每页第一行填写标题，其余为正文。两页之间用单独一行 <code>---</code> 分隔。</p><textarea id="bulkText" placeholder="第一张标题&#10;第一张正文&#10;---&#10;第二张标题&#10;第二张正文"></textarea><p id="bulkStatus" role="status"></p><div class="dialog-actions"><button value="cancel" class="secondary-button">取消</button><button id="importPages" type="button" class="primary-button">检查并导入</button></div></form></dialog>
     </div>
 
     <div id="settingsModal" class="modal-backdrop" hidden>
@@ -288,6 +291,7 @@
             <span>生图子模型 (Model)</span>
             <select id="modelSelect">
               <option value="dall-e-3">dall-e-3 (GPT 官方最强生图，推荐)</option>
+              <option value="gpt-image-2.5-flare">GPT IMAGE 2.5 (Flare · 默认)</option>
               <option value="gpt-image-2">gpt-image-2 (GPT-Image2 聚合生图)</option>
               <option value="flux">flux (FLUX 高保真画质天花板)</option>
               <option value="wanx-v1">wanx-v1 (通义万相 东方插画)</option>
@@ -337,18 +341,18 @@
         <form id="registerFormSection" class="form-grid modal-form" style="display: none;" onsubmit="event.preventDefault();">
           <label>
             <span>用户名</span>
-            <input id="registerUsername" type="text" placeholder="3-20位字母/数字" autocomplete="username" />
+            <input id="registerUsername" type="text" placeholder="3—20位字母、数字或下划线" autocomplete="username" />
           </label>
           <label>
             <span>密码</span>
-            <input id="registerPassword" type="password" placeholder="不少于6位密码" autocomplete="new-password" />
+            <input id="registerPassword" type="password" placeholder="15—128个字符，推荐使用长句" autocomplete="new-password" />
           </label>
           <label>
             <span>确认密码</span>
             <input id="registerPasswordConfirm" type="password" placeholder="再次输入密码" autocomplete="new-password" />
           </label>
           <label>
-            <span>邀请码 / 验证码</span>
+            <span>一次性邀请码 · 注册赠送100积分</span>
             <input id="registerCode" type="text" placeholder="输入系统注册验证码" />
             <div class="wechat-helper-card">
               <div class="wechat-qr-wrapper">
@@ -364,6 +368,7 @@
               </div>
             </div>
           </label>
+          <p class="custom-hint">无需手机号或邮箱。请妥善保存账号和密码；当前不提供自动找回。</p>
           <div id="registerError" style="color: #ef4444; font-size: 12px; margin-top: 4px; display: none;"></div>
           <div class="modal-actions" style="margin-top: 10px;">
             <a href="#" id="switchToLogin" style="font-size: 12px; color: var(--primary); text-decoration: none;">已有账号？立即登录</a>
@@ -457,15 +462,15 @@
     <!-- Mobile Bottom Navigation Bar -->
     <nav class="mobile-nav-bar" aria-label="移动端导航">
       <button class="mobile-nav-item active" data-tab="content" type="button">
-        <span class="nav-icon">📝</span>
+        <span class="nav-icon">01</span>
         <span class="nav-label">内容选择</span>
       </button>
       <button class="mobile-nav-item" data-tab="plan" type="button">
-        <span class="nav-icon">🎨</span>
+        <span class="nav-icon">02</span>
         <span class="nav-label">方案设置</span>
       </button>
       <button class="mobile-nav-item" data-tab="result" type="button">
-        <span class="nav-icon">🖼️</span>
+        <span class="nav-icon">03</span>
         <span class="nav-label">生成预览</span>
       </button>
     </nav>

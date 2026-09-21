@@ -1,13 +1,9 @@
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import fs from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import crypto from "node:crypto";
+import { localDir, welcomePoints } from "./runtime.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-// Store database file in the .local folder
-const localDir = path.join(__dirname, "..", ".local");
 const dbPath = path.join(localDir, "saas.db");
 
 let dbInstance = null;
@@ -49,6 +45,11 @@ export async function dbAll(sql, params = []) {
 export async function initDatabase() {
   console.log("Initializing database tables...");
   
+  await dbRun(`CREATE TABLE IF NOT EXISTS point_adjustments (
+    id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, amount INTEGER NOT NULL,
+    reason TEXT NOT NULL, request_id TEXT UNIQUE NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP)`);
+  await dbRun(`CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY)`);
   // Create users table
   await dbRun(`
     CREATE TABLE IF NOT EXISTS users (
@@ -137,11 +138,11 @@ export async function initDatabase() {
     for (let i = 0; i < 100; i++) {
       let code = "IF-";
       for (let j = 0; j < 4; j++) {
-        code += chars.charAt(Math.floor(Math.random() * chars.length));
+        code += chars.charAt(crypto.randomInt(chars.length));
       }
       code += "-";
       for (let j = 0; j < 4; j++) {
-        code += chars.charAt(Math.floor(Math.random() * chars.length));
+        code += chars.charAt(crypto.randomInt(chars.length));
       }
       codes.push(code);
     }
@@ -172,7 +173,7 @@ export async function getUserById(id) {
 }
 
 // Helper: Create a new user
-export async function createUser(username, passwordHash, initialQuota = 10) {
+export async function createUser(username, passwordHash, initialQuota = welcomePoints) {
   return dbRun(
     "INSERT INTO users (username, password_hash, points) VALUES (?, ?, ?)",
     [username, passwordHash, initialQuota]
@@ -278,4 +279,45 @@ export async function fulfillOrder(orderNo) {
   }
 
   return updateRes;
+}
+
+// Transactions contain synchronous SQLite operations only: no await can interleave them.
+export async function registerWithCode(username, passwordHash, code, points = welcomePoints) {
+  const db = await getDb();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    if (db.prepare("SELECT id FROM users WHERE LOWER(username) = LOWER(?)").get(username)) throw new Error("用户名不可用。");
+    const invitation = db.prepare("SELECT id FROM invitation_codes WHERE code = ? AND is_used = 0").get(code);
+    if (!invitation) throw new Error("邀请码无效或已使用。");
+    const user = db.prepare("INSERT INTO users (username, password_hash, points) VALUES (?, ?, ?)").run(username, passwordHash, points);
+    db.prepare("UPDATE invitation_codes SET is_used=1, used_by=?, used_at=CURRENT_TIMESTAMP WHERE id=? AND is_used=0").run(user.lastInsertRowid, invitation.id);
+    db.exec("COMMIT");
+    return { id: Number(user.lastInsertRowid) };
+  } catch (e) { db.exec("ROLLBACK"); throw e; }
+}
+
+export async function adjustPoints(userId, amount, reason, requestId) {
+  const db = await getDb();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const old = db.prepare("SELECT * FROM point_adjustments WHERE request_id=?").get(requestId);
+    if (old && (old.user_id !== userId || old.amount !== amount || old.reason !== reason)) throw new Error("该操作编号已用于另一笔调整。");
+    const user = db.prepare("SELECT id, username, points FROM users WHERE id=?").get(userId);
+    if (!user) throw new Error("用户不存在。");
+    if (!old) {
+      db.prepare("UPDATE users SET points=points+? WHERE id=?").run(amount, userId);
+      db.prepare("INSERT INTO point_adjustments(user_id,amount,reason,request_id) VALUES(?,?,?,?)").run(userId, amount, reason, requestId);
+    }
+    const updated = db.prepare("SELECT id, username, points FROM users WHERE id=?").get(userId);
+    db.exec("COMMIT");
+    return { ...updated, duplicate: Boolean(old) };
+  } catch (e) { db.exec("ROLLBACK"); throw e; }
+}
+
+export async function reservePoints(userId, amount) {
+  const result = await dbRun("UPDATE users SET points=points-? WHERE id=? AND points>=?", [amount, userId, amount]);
+  return result.changes === 1;
+}
+export async function refundPoints(userId, amount) {
+  if (amount > 0) await dbRun("UPDATE users SET points=points+? WHERE id=?", [amount, userId]);
 }
