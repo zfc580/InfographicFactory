@@ -1,249 +1,405 @@
 [
   {
     "id": "poem_review_card",
-    "contentPackIds": ["primary_poems_75"],
+    "contentPackIds": [
+      "primary_poems_75"
+    ],
     "name": "收藏复习图",
     "purpose": "memory",
-    "description": "适合资料号、家长收藏和老师转发，突出原文、作者和复习要点。",
+    "description": "完整原文搭配主题插画，一张卡片读诗、记诗。",
     "suitableFor": "小红书资料号、家长收藏、老师转发",
     "defaultStyleId": "fresh_textbook",
-    "includedFields": ["诗名", "作者", "朝代", "原文", "重点字词", "简短译文", "高频考点"],
+    "includedFields": [
+      "标题",
+      "作者",
+      "朝代",
+      "原文"
+    ],
     "pages": [
       {
         "id": "review",
-        "name": "复习卡",
-        "instruction": "生成一张收藏复习型古诗卡，突出诗名、作者朝代、原文和适合复习的重点提示。"
+        "name": "收藏复习图",
+        "instruction": "完整保留诗名、作者朝代和原文，按诗句停顿排版，配一幅对应诗意的插画。",
+        "fields": [
+          "title",
+          "author",
+          "dynasty",
+          "originalText"
+        ],
+        "layout": "标题与作者置顶，原文为阅读主体，主题插画沿边或在下方展开。",
+        "exerciseLimit": 2
       }
-    ]
+    ],
+    "outputCount": 1
   },
   {
     "id": "poem_explain_card",
-    "contentPackIds": ["primary_poems_75"],
+    "contentPackIds": [
+      "primary_poems_75"
+    ],
     "name": "注释译文讲解图",
     "purpose": "explain",
-    "description": "适合知识拆解型笔记，让用户一眼看懂古诗意思。",
+    "description": "原文、重点注释、白话大意与主题理解放在同一张图。",
     "suitableFor": "古诗讲解、知识拆解、课堂资料",
     "defaultStyleId": "fresh_textbook",
-    "includedFields": ["原文", "分句注释", "白话译文", "主题思想", "赏析一句话"],
+    "includedFields": [
+      "标题",
+      "作者",
+      "朝代",
+      "原文",
+      "简注",
+      "白话大意",
+      "主题"
+    ],
     "pages": [
       {
         "id": "explain",
-        "name": "讲解卡",
-        "instruction": "生成一张古诗讲解信息图，用清晰层级展示原文、注释、译文和主题理解。"
+        "name": "注释译文讲解图",
+        "instruction": "一张图讲清这首诗，原文完整，注释与译文简洁对应，主题只保留一句。",
+        "fields": [
+          "title",
+          "author",
+          "dynasty",
+          "originalText",
+          "annotations",
+          "translation",
+          "theme"
+        ],
+        "layout": "原文为主区，注释与白话大意为辅助区，底部一句主题；用清楚层级区分。",
+        "exerciseLimit": 2
       }
-    ]
+    ],
+    "outputCount": 1
   },
   {
     "id": "poem_recite_checkin",
-    "contentPackIds": ["primary_poems_75"],
-    "name": "背诵打卡图",
+    "contentPackIds": [
+      "primary_poems_75"
+    ],
+    "name": "背诵自测图",
     "purpose": "practice",
-    "description": "适合日更打卡、家长群和打印练习，默认生成题目页和答案页。",
+    "description": "同图呈现原文、两道默写题和底部参考答案，方便遮挡自测。",
     "suitableFor": "日更打卡、家长群、打印资料",
-    "defaultStyleId": "exercise_book",
-    "includedFields": ["第 X 天", "诗名", "原文", "挖空默写", "答案"],
+    "defaultStyleId": "xiaohongshu_cover",
+    "includedFields": [
+      "标题",
+      "作者",
+      "朝代",
+      "原文",
+      "自测",
+      "参考答案"
+    ],
     "pages": [
       {
         "id": "practice",
-        "name": "默写页",
-        "instruction": "生成一张古诗背诵打卡练习页，保留诗名和作者，将部分诗句设计成挖空默写。"
-      },
-      {
-        "id": "answer",
-        "name": "答案页",
-        "instruction": "生成一张古诗背诵答案页，展示完整原文，并用清楚方式标注答案。"
+        "name": "背诵自测图",
+        "instruction": "原文、默写题、参考答案全部在一张图中。自测区预留作答空间，答案独立放在底部，题号一一对应。",
+        "fields": [
+          "title",
+          "author",
+          "dynasty",
+          "originalText",
+          "questions",
+          "answers"
+        ],
+        "layout": "上部读原文，中部两道默写题，底部独立参考答案区；答案区用细线分隔，便于用手遮挡。",
+        "exerciseLimit": 2
       }
-    ]
+    ],
+    "outputCount": 1
   },
   {
     "id": "poem_scene_illustration",
-    "contentPackIds": ["primary_poems_75"],
+    "contentPackIds": [
+      "primary_poems_75"
+    ],
     "name": "诗意插画图",
     "purpose": "understand",
-    "description": "适合低龄孩子和亲子教育，用画面帮助理解诗句。",
+    "description": "用连贯的诗意场景承载完整原文，兼顾欣赏和诵读。",
     "suitableFor": "亲子教育、低龄理解、审美类账号",
-    "defaultStyleId": "blackboard_class",
-    "includedFields": ["诗句", "诗中场景", "意象关键词", "儿童解释"],
+    "defaultStyleId": "oriental_watercolor",
+    "includedFields": [
+      "标题",
+      "作者",
+      "朝代",
+      "原文"
+    ],
     "pages": [
       {
         "id": "scene",
-        "name": "诗意场景",
-        "instruction": "生成一张诗意场景插画，让诗中画面形象化呈现，文字只保留诗名、作者和一句核心诗句。"
+        "name": "诗意插画图",
+        "instruction": "生成一幅完整的诗意插画并呈现全部诗文。根据原文确定人物、景物、季节、昼夜和月相。",
+        "fields": [
+          "title",
+          "author",
+          "dynasty",
+          "originalText"
+        ],
+        "layout": "一幅连贯场景与自然留白，完整诗文放在干净阅读区，不拼成多张海报。",
+        "exerciseLimit": 2
       }
-    ]
+    ],
+    "outputCount": 1
   },
   {
     "id": "poem_xhs_note",
-    "contentPackIds": ["primary_poems_75"],
-    "name": "小红书多页笔记",
+    "contentPackIds": [
+      "primary_poems_75"
+    ],
+    "name": "古诗一图全解",
     "purpose": "combo",
-    "description": "适合做系列内容，自动生成封面、原文、讲解、考点和练习页。",
+    "description": "把原文、简注、大意、理解要点和一道自测浓缩成一张学习图。",
     "suitableFor": "小红书系列笔记、合集内容、资料号日更",
     "defaultStyleId": "xiaohongshu_cover",
-    "includedFields": ["封面", "原文", "注释", "译文", "考点", "练习"],
+    "includedFields": [
+      "标题",
+      "作者",
+      "朝代",
+      "原文",
+      "简注",
+      "白话大意",
+      "主题",
+      "理解要点",
+      "自测",
+      "参考答案"
+    ],
     "pages": [
       {
         "id": "cover",
-        "name": "封面",
-        "instruction": "生成小红书强封面，标题突出这首诗的资料价值和收藏感。"
-      },
-      {
-        "id": "original",
-        "name": "原文页",
-        "instruction": "生成原文页，清晰展示诗名、作者、朝代和完整原文。"
-      },
-      {
-        "id": "explain",
-        "name": "注释译文页",
-        "instruction": "生成注释译文页，用适合小学生理解的语言解释重点字词和大意。"
-      },
-      {
-        "id": "exam",
-        "name": "考点页",
-        "instruction": "生成考点页，展示常考句、表达情感、容易写错或理解错的地方。"
-      },
-      {
-        "id": "practice",
-        "name": "练习页",
-        "instruction": "生成练习页，包含默写、选择或简答题。"
-      },
-      {
-        "id": "answer",
-        "name": "答案页",
-        "instruction": "生成答案解析页，简洁展示练习答案。"
+        "name": "古诗一图全解",
+        "instruction": "在一张学习海报里呈现完整诗文、精简讲解与一道自测。用阅读层级组织丰富内容，参考答案单独置底。",
+        "fields": [
+          "title",
+          "author",
+          "dynasty",
+          "originalText",
+          "annotations",
+          "translation",
+          "theme",
+          "studyNotes",
+          "questions",
+          "answers"
+        ],
+        "layout": "顶部诗名和作者，原文占主区；简注、大意与理解要点紧凑分区；底部一道自测及对应参考答案。",
+        "exerciseLimit": 1
       }
-    ]
+    ],
+    "outputCount": 1
   },
   {
     "id": "knowledge_flash_card",
-    "contentPackIds": ["primary_knowledge_1_6"],
-    "name": "数学知识点速记卡",
+    "contentPackIds": [
+      "primary_knowledge_1_6"
+    ],
+    "name": "知识速记图",
     "purpose": "memory",
-    "description": "适合数学考前复习和收藏，突出核心结论、公式口诀和易错提醒。",
+    "description": "核心概念、记忆提示与易错点放在一张清晰的知识卡片上。",
     "suitableFor": "考前复习、收藏型笔记、家长转发",
     "defaultStyleId": "fresh_textbook",
-    "includedFields": ["年级", "学科", "知识点", "核心结论", "记忆口诀", "易错提醒"],
+    "includedFields": [
+      "标题",
+      "年级",
+      "核心知识",
+      "记忆提示",
+      "易错提醒"
+    ],
     "pages": [
       {
         "id": "flash",
-        "name": "速记卡",
-        "instruction": "生成一张知识点速记卡，突出核心结论、记忆口诀和易错提醒。"
+        "name": "知识速记图",
+        "instruction": "一张图呈现核心知识、已有记忆提示和易错点，图示解释概念关系。",
+        "fields": [
+          "title",
+          "grade",
+          "body",
+          "mnemonic",
+          "pitfall"
+        ],
+        "layout": "概念作为主区，记忆提示与易错提醒作为两个小区，图示紧邻对应文案。",
+        "exerciseLimit": 2
       }
-    ]
+    ],
+    "outputCount": 1
   },
   {
     "id": "knowledge_example_explain",
-    "contentPackIds": ["primary_knowledge_1_6"],
-    "name": "数学例题讲解图",
+    "contentPackIds": [
+      "primary_knowledge_1_6"
+    ],
+    "name": "例题讲解图",
     "purpose": "explain",
-    "description": "适合数学概念和典型例题，按步骤讲清楚。",
+    "description": "概念、例题、步骤、答案和易错提醒一图讲清。",
     "suitableFor": "例题讲解、方法拆解、课堂板书",
     "defaultStyleId": "blackboard_class",
-    "includedFields": ["题目", "解题思路", "步骤拆解", "答案", "易错点"],
+    "includedFields": [
+      "标题",
+      "核心知识",
+      "例题",
+      "步骤",
+      "例题答案",
+      "易错提醒"
+    ],
     "pages": [
       {
         "id": "example",
-        "name": "例题讲解",
-        "instruction": "生成一张例题讲解信息图，按步骤展示解题思路、答案和易错点。"
+        "name": "例题讲解图",
+        "instruction": "一张图逐步解释已给例题。算式、单位、图示与步骤准确对应，答案明确可见。",
+        "fields": [
+          "title",
+          "body",
+          "example",
+          "steps",
+          "answer",
+          "pitfall"
+        ],
+        "layout": "顶部概念与例题，中部按已有步骤顺序解释，底部答案与易错提醒。",
+        "exerciseLimit": 2
       }
-    ]
+    ],
+    "outputCount": 1
   },
   {
     "id": "knowledge_daily_practice",
-    "contentPackIds": ["primary_knowledge_1_6"],
-    "name": "每日一练图",
+    "contentPackIds": [
+      "primary_knowledge_1_6"
+    ],
+    "name": "随堂自测图",
     "purpose": "practice",
-    "description": "适合打卡、作业和家长群，默认生成练习页和答案解析页。",
+    "description": "同图放两道练习与对应答案解析，方便练习后核对。",
     "suitableFor": "每日打卡、作业图、家长群",
-    "defaultStyleId": "exercise_book",
-    "includedFields": ["年级", "学科", "3-5 道练习题", "作答区", "答案解析"],
+    "defaultStyleId": "xiaohongshu_cover",
+    "includedFields": [
+      "标题",
+      "年级",
+      "核心知识",
+      "自测",
+      "参考答案"
+    ],
     "pages": [
       {
         "id": "practice",
-        "name": "练习页",
-        "instruction": "生成一张每日一练页面，题目清楚，预留作答空间，适合学生直接练习。"
-      },
-      {
-        "id": "answer",
-        "name": "答案解析页",
-        "instruction": "生成一张答案解析页，展示答案和关键解题提示。"
+        "name": "随堂自测图",
+        "instruction": "两道给定练习与参考答案放在同一张图中。题目与答案使用相同题号，解析简洁。",
+        "fields": [
+          "title",
+          "grade",
+          "body",
+          "questions",
+          "answers"
+        ],
+        "layout": "概念提示在顶部，练习在主区并留作答空间，参考答案单独放底部，用细线区分。",
+        "exerciseLimit": 2
       }
-    ]
+    ],
+    "outputCount": 1
   },
   {
     "id": "knowledge_visual_explain",
-    "contentPackIds": ["primary_knowledge_1_6"],
-    "name": "图解理解卡",
+    "contentPackIds": [
+      "primary_knowledge_1_6"
+    ],
+    "name": "知识图解图",
     "purpose": "understand",
-    "description": "适合抽象知识可视化，用图示或场景帮助理解。",
+    "description": "用与概念一致的关系图和例题，把抽象知识讲直观。",
     "suitableFor": "抽象知识可视化、低龄理解、课堂展示",
     "defaultStyleId": "blackboard_class",
-    "includedFields": ["知识点标题", "图解画面", "标注说明", "一句话总结"],
+    "includedFields": [
+      "标题",
+      "核心知识",
+      "例题",
+      "步骤",
+      "例题答案"
+    ],
     "pages": [
       {
         "id": "visual",
-        "name": "图解卡",
-        "instruction": "生成一张图解理解卡，把知识点转化成直观画面，并加入少量标注。"
+        "name": "知识图解图",
+        "instruction": "围绕已给知识和例题，用准确的数量、方向、单位和标注做一张图解。",
+        "fields": [
+          "title",
+          "body",
+          "example",
+          "steps",
+          "answer"
+        ],
+        "layout": "概念说明与对应图示相邻；有顺序才用步骤，有对比才用对照，例题答案放在同一区域。",
+        "exerciseLimit": 2
       }
-    ]
+    ],
+    "outputCount": 1
   },
   {
     "id": "knowledge_xhs_collection",
-    "contentPackIds": ["primary_knowledge_1_6"],
-    "name": "小红书数学知识点合集",
+    "contentPackIds": [
+      "primary_knowledge_1_6"
+    ],
+    "name": "数学一图全解",
     "purpose": "combo",
-    "description": "适合教育资料号做系列笔记，包含封面、讲解、例题、易错和练习。",
+    "description": "把概念、例题、方法、易错点和一道自测放在一张学习图中。",
     "suitableFor": "小红书资料号、知识点合集、系列笔记",
     "defaultStyleId": "xiaohongshu_cover",
-    "includedFields": ["封面", "知识说明", "例题", "易错点", "练习", "答案解析"],
+    "includedFields": [
+      "标题",
+      "年级",
+      "核心知识",
+      "记忆提示",
+      "例题",
+      "步骤",
+      "例题答案",
+      "易错提醒",
+      "自测",
+      "参考答案"
+    ],
     "pages": [
       {
         "id": "cover",
-        "name": "封面",
-        "instruction": "生成小红书知识点合集封面，突出年级、学科和收藏价值。"
-      },
-      {
-        "id": "concept",
-        "name": "知识说明页",
-        "instruction": "生成知识点说明页，用清晰语言解释核心概念。"
-      },
-      {
-        "id": "example",
-        "name": "例题页",
-        "instruction": "生成例题页，展示题目和解题步骤。"
-      },
-      {
-        "id": "pitfall",
-        "name": "易错点页",
-        "instruction": "生成易错点页，提醒学生常见错误和避坑方法。"
-      },
-      {
-        "id": "practice",
-        "name": "练习页",
-        "instruction": "生成练习页，包含 3 道左右相关练习题。"
-      },
-      {
-        "id": "answer",
-        "name": "答案解析页",
-        "instruction": "生成答案解析页，给出答案和简短解析。"
+        "name": "数学一图全解",
+        "instruction": "在一张图里讲清核心概念与例题，并安排一道自测及其参考答案。例题答案与自测答案明确区分。",
+        "fields": [
+          "title",
+          "grade",
+          "body",
+          "mnemonic",
+          "example",
+          "steps",
+          "answer",
+          "pitfall",
+          "questions",
+          "answers"
+        ],
+        "layout": "主区讲概念与例题，侧区为方法和易错提醒；底部一道自测及单独参考答案。",
+        "exerciseLimit": 1
       }
-    ]
+    ],
+    "outputCount": 1
   },
   {
     "id": "custom_single_page",
-    "contentPackIds": ["custom"],
+    "contentPackIds": [
+      "custom"
+    ],
     "name": "一图读懂",
     "purpose": "explain",
-    "description": "500字以内合成一张视觉摘要；长文按主题整理，保留原意、不扩写。",
+    "description": "简短主题可补充相关知识，每条已确认内容对应一张图。",
     "suitableFor": "自定义上传文件、粘贴内容、通用信息图",
     "defaultStyleId": "fresh_textbook",
-    "includedFields": ["标题", "核心内容", "摘要要点"],
+    "includedFields": [
+      "标题",
+      "核心知识"
+    ],
     "pages": [
       {
         "id": "main",
-        "name": "内容图",
-        "instruction": "以原文为唯一依据，提炼简短标题、1—4条要点及对应图示，生成一张图文结合的视觉摘要。"
+        "name": "一图读懂",
+        "instruction": "将已确认文案制作成一张完整图文信息图。",
+        "fields": [
+          "title",
+          "body"
+        ],
+        "layout": "标题明确，核心内容按实际关系组织，插画和图示紧邻对应内容。",
+        "exerciseLimit": 2
       }
-    ]
+    ],
+    "outputCount": 1
   }
 ]

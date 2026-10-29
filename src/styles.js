@@ -1,75 +1,53 @@
+// Content, composition and appearance stay independent. Preview palettes mirror these prompts.
 export const stylePacks = [
   {
-    id: "xiaohongshu_cover",
-    name: "小红书资料风",
-    description: "强标题、强收藏感，适合资料号封面、合集和可转发知识图。",
-    layout: "资料号信息图构图，标题具有第一视觉优先级，正文分区清楚，重点结论、考点或收藏提示要醒目。",
-    visualKeywords: "high-impact Xiaohongshu education infographic, bold title, clean content blocks, social media study notes, premium editorial layout",
-    colors: "奶白、珊瑚红、墨黑、少量青绿或金色点缀",
-    illustration: "可以使用少量图标、标签、批注框或知识点装饰增强信息流识别度，但不能影响文字可读性。",
-    typography: "中文标题、知识点和正文必须清晰准确，标题醒目，正文不变形，适合手机端阅读。",
-    negative: "不要乱码，不要错别字，不要英文，不要廉价营销海报感，不要过度拥挤，不要多余水印或二维码。",
-    preview: {
-      background: "linear-gradient(135deg, #fff4e8 0%, #ff7b6f 54%, #1f2d2b 100%)",
-      accent: "#e53d30",
-      label: "收藏封面"
-    }
+    id:'xiaohongshu_cover',name:'清晰资料卡',description:'暖纸、陶红重点与规整分区，适合复习、知识全解和自测。',
+    layout:'清楚的编辑网格，主次分明的区块与细线；区块数量由本图内容决定，信息丰富时紧凑对齐。',
+    visualKeywords:'warm editorial infographic, crisp typography, restrained terracotta accents, clean ruled sections',
+    colors:'纸底 #F7F1E7，正文 #253832，重点陶红 #B95D50，辅助青绿 #567C70；强调色只用于标题、标记和少量重点。',
+    illustration:'用简洁线描或小型示意图解释内容，图形与文字对应；自测区域保持低墨量和充足作答空间。',
+    typography:'主标题清楚醒目，正文使用端正印刷体，图中已给公式和符号按原样保留。',
+    negative:'省略营销贴纸、装饰口号和复杂底纹；保持所有正文清楚，必要外语、字母、单位照常呈现。',
+    preview:{image:'/assets/styles/editorial-v2.webp',label:'重点分区 · 暖纸陶红'}
   },
   {
-    id: "fresh_textbook",
-    name: "清爽课本风",
-    description: "干净、亲和、阅读压力低，适合老师、家长、学生收藏或打印。",
-    layout: "学习卡片式构图，顶部标题清楚，中部为知识正文，下方或侧边用简洁插图、例题或重点框辅助理解。",
-    visualKeywords: "fresh educational illustration, clean textbook card, bright friendly design, soft colors, neat learning poster",
-    colors: "浅蓝、嫩绿、奶白、少量明黄色",
-    illustration: "插图应像小学课本或儿童读物，柔和、有亲和力，不幼稚杂乱。",
-    typography: "中文标题、正文和例题必须清晰准确，字号适合学生阅读，整体留白舒适。",
-    negative: "不要乱码，不要错别字，不要英文，不要复杂背景，不要花哨字体，不要遮挡正文。",
-    preview: {
-      background: "linear-gradient(135deg, #eef9ff 0%, #d8f1df 55%, #ffefad 100%)",
-      accent: "#28726a",
-      label: "清新学习"
-    }
+    id:'oriental_watercolor',name:'东方淡彩',description:'暖纸、细线与低饱和水彩，适合诗词意境和自然主题。',
+    layout:'一幅连贯场景与干净文字留白相互衔接；讲解内容使用轻分隔与自然阅读顺序。',
+    visualKeywords:'delicate Chinese watercolor, warm paper, fine brush lines, soft atmospheric washes',
+    colors:'纸底 #F5F0E5，深墨 #263D35，青绿 #78978A，淡赭 #C69B71，灰蓝 #BCCCD4；用深浅与留白塑造层次。',
+    illustration:'以细线和透明水彩表现原文明确的景物与情绪，人物比例自然；昼夜、季节、天气与月相以原文为准，明月和夜景要有可信光线。',
+    typography:'标题适度书写感，正文端正规整，文字与背景保持足够对比，完整诗句按语义停顿排版。',
+    negative:'复杂景物避开文字区，使用克制的纸张纹理；避免给所有主题套用同一月亮、窗景或人物。',
+    preview:{image:'/assets/styles/watercolor-v2.webp',label:'诗意场景 · 细线淡彩'}
   },
   {
-    id: "exercise_book",
-    name: "练习册风",
-    description: "题目区、作答区和答案区清楚，适合每日一练、默写和打印。",
-    layout: "练习册式版面，顶部显示年级/主题，中部为题目或挖空内容，下方预留作答空间；如果是答案页，要清楚分隔答案和解析。",
-    visualKeywords: "clean workbook worksheet, educational practice sheet, neat grids, clear answer area, printable study material",
-    colors: "纸白、浅灰、铅笔蓝、批注红、低饱和绿色",
-    illustration: "以轻量线框、题号、分割线、方格或小图标辅助理解，不要使用复杂背景。",
-    typography: "中文题目和答案必须清晰准确，字号适合学生阅读，题号、作答区和答案区层级明确。",
-    negative: "不要乱码，不要错别字，不要英文，不要花哨背景，不要遮挡作答区，不要让题目拥挤。",
-    preview: {
-      background: "linear-gradient(135deg, #ffffff 0%, #edf5fb 58%, #b9d7ea 100%)",
-      accent: "#2f6f9f",
-      label: "练习打印"
-    }
+    id:'fresh_textbook',name:'清爽课本风',description:'奶白、柔和蓝绿和亲和插画，适合儿童阅读和概念讲解。',
+    layout:'舒展的学习版面，文案和对应插图就近排列；用轻色分区组织已给内容。',
+    visualKeywords:'soft textbook illustration, friendly educational diagram, clean shapes, gentle blue and sage palette',
+    colors:'奶白 #F7F5EC，正文 #263D35，浅蓝 #DCEAF1，鼠尾草绿 #DCE6D7，少量淡赭 #C69754。',
+    illustration:'亲和的儿童读物插画，圆润而准确的简图；图示数量、单位、关系与材料一致，避免把知识图变成纯装饰。',
+    typography:'清楚的中文印刷体，标题与正文层级稳定，公式和图示标注留足空间，便于学生阅读。',
+    negative:'避免荧光色、夸张贴纸和堆砌图标，背景保持安静；原文必要符号和外语正常保留。',
+    preview:{image:'/assets/styles/textbook-v2.webp',label:'亲和插画 · 柔和蓝绿'}
   },
   {
-    id: "blackboard_class",
-    name: "课堂图解风",
-    description: "像老师讲题一样拆解步骤，适合例题讲解、概念图解和诗词画面理解。",
-    layout: "课堂讲解式构图，左侧或上方展示问题/主题，中部用步骤、箭头、图形或场景拆解，底部突出结论和易错提醒。",
-    visualKeywords: "classroom teaching infographic, step-by-step visual explanation, clear diagram arrows, structured educational board, friendly concept map",
-    colors: "深青绿、粉笔白、浅黄重点、红色批注、少量蓝色辅助",
-    illustration: "可使用箭头、括号、流程标注、简单图形或诗意场景辅助解释，不要真实人物摄影。",
-    typography: "中文步骤、公式、标注和答案必须清晰准确，像老师讲解但保持规整可读。",
-    negative: "不要乱码，不要错别字，不要英文，不要脏乱黑板，不要过度涂鸦，不要遮挡公式或关键文字。",
-    preview: {
-      background: "linear-gradient(135deg, #203b35 0%, #355f53 58%, #f1d77a 100%)",
-      accent: "#f1d77a",
-      label: "讲解图解"
-    }
+    id:'blackboard_class',name:'青绿黑板',description:'深青绿底、规整粉笔笔触与清楚标注，适合图解和步骤讲解。',
+    layout:'规整板书层级和清楚分区；连接线、箭头和括号只表达材料已有的结构与关系。',
+    visualKeywords:'deep teal classroom chalkboard, neat chalk lettering, fine line diagrams, restrained chalk texture',
+    colors:'深青绿 #244A40，粉笔白 #F8F4E8，浅黄 #E8CF86，辅助淡蓝 #AED0DC；正文与底色保持高对比。',
+    illustration:'使用清楚的粉笔线描、几何图形和必要标注，所有数量与公式对齐；诗词主题使用简练场景线描。',
+    typography:'端正规整的粉笔字，正文清楚，文字与图形留足距离；已有公式、单位与符号准确保留。',
+    negative:'粉尘和擦痕保持极轻，避免脏乱黑板、真实摄影和过度涂鸦。',
+    preview:{image:'/assets/styles/blackboard-v2.webp',label:'清楚板书 · 粉笔线描'}
   }
 ];
 
-export const ratios = ["3:4", "9:16", "4:3", "16:9", "1:1"];
-
+// A former low-ink worksheet style is now part of the editorial card family.
+export function resolveStyleId(id) { return id === 'exercise_book' ? 'xiaohongshu_cover' : id; }
+export const ratios = ['3:4','9:16','4:3','16:9','1:1'];
 export const imageSizes = [
-  { value: "512", label: "512", description: "0.5K，速度快，适合低成本预览" },
-  { value: "1K", label: "1K", description: "默认分辨率，适合日常发布测试" },
-  { value: "2K", label: "2K", description: "更清晰，适合正式发布" },
-  { value: "4K", label: "4K", description: "最高分辨率，耗时和成本更高" }
+  {value:'512',label:'512',description:'低成本预览，密集文字建议选择更高分辨率'},
+  {value:'1K',label:'1K',description:'适合日常使用，文字较多时可选2K'},
+  {value:'2K',label:'2K',description:'适合原文、讲解和自测同图呈现'},
+  {value:'4K',label:'4K',description:'适合长诗文或细节较多的正式输出'}
 ];

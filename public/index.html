@@ -4,7 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>图知 · 信息图工作台</title>
-    <link rel="stylesheet" href="/styles.css?v=2.0.1" /><link rel="stylesheet" href="/sage.css?v=2.0.1" /><link rel="stylesheet" href="/assets/icons/style.css?v=2.0.1" />
+    <script src="/theme.js?v=20261029"></script>
+    <link rel="stylesheet" href="/styles.css?v=2.0.1" /><link rel="stylesheet" href="/sage.css?v=2.0.1" /><link rel="stylesheet" href="/assets/icons/style.css?v=2.0.1" /><link rel="stylesheet" href="/content-editor.css?v=2.1.0" /><link rel="stylesheet" href="/workbench.css?v=20261029" />
   </head>
   <body>
     <div class="app-shell" data-mobile-tab="content">
@@ -39,6 +40,7 @@
       </div>
 
         <div class="topbar-actions">
+          <button id="themeToggle" class="secondary-button compact theme-toggle" type="button" aria-label="切换到黑夜模式" aria-pressed="false"><i class="ph ph-moon" aria-hidden="true"></i><span>黑夜</span></button>
           <!-- Auth indicator block -->
           <div id="userProfile" class="user-profile-widget" style="display: inline-flex; align-items: center; gap: 10px; font-size: 13px; margin-right: 8px;">
             <button id="loginButton" class="secondary-button compact" type="button" style="min-height: 32px; padding: 0 12px; font-size: 12px;">登录 / 注册</button>
@@ -134,6 +136,10 @@
                 </div>
                 <label id="pageCountLabel"><span>图片数量</span><input id="pageCount" type="number" min="1" max="50" value="1" aria-label="图片数量" /><small>1—50 张，按顺序输出</small></label>
               </div>
+              <div class="content-policy-row">
+                <label>内容处理<select id="contentPolicy"><option value="auto">智能处理：80字以内自动丰富</option><option value="strict">严格保留：不补充知识</option><option value="enrich">AI 丰富：补充相关知识</option></select></label>
+                <p class="custom-hint">短主题会补充相关常识和例子，仍生成一张图。AI 补充基于模型知识，可编辑校对，不代表联网检索；主动丰富适用于500字以内。</p>
+              </div>
               <div id="fileSourcePanel" hidden>
                 <p class="custom-hint">支持 PDF、Markdown、Word、TXT，最大 5MB。按页制作时，第一行是标题，每页以单独一行 --- 分隔。</p>
                 <button type="button" class="upload-drop-zone" id="uploadDropZone">选择或拖入文件</button>
@@ -151,6 +157,8 @@
                 <label>图片标题<input id="pageTitle" maxlength="100" placeholder="这一张图片讲什么？" /></label>
                 <label>图片正文<textarea id="pageBody" maxlength="15000" placeholder="填写这一张图片需要呈现的完整内容。不会被自动拆成多张图片。"></textarea></label>
                 <p id="pageWordCount" class="source-count">0 字</p>
+                <div class="draft-actions"><button id="enrichPage" class="secondary-button compact" type="button">先看 AI 补充</button><button id="restorePageSource" class="secondary-button compact" type="button" hidden>恢复原文</button><span id="enrichmentStatus" role="status"></span></div>
+                <label>正文呈现<select id="pageTextMode"><option value="verbatim">完整保留文字</option><option value="summarize">允许概括，保留核心意思</option></select><small>完整保留最多800字；较长内容建议精简或分成多页。</small></label>
                 <label>画面说明 <small>（选填，不作为图片正文）</small><textarea id="pageVisual" maxlength="2000" placeholder="例如：用三个插画场景表达要点，保留清晰的标题和短句。"></textarea></label>
                 <p class="editor-note">每页对应一张图。正文较长时建议自行精简，避免图片中文字过密。</p>
               </div>
@@ -169,6 +177,7 @@
                 <h2 id="flowTitle">生成方案</h2>
               </div>
               <span id="planMeta" class="muted">选择用途</span>
+              <button id="previewContentDraft" class="secondary-button compact" type="button">预览 / 校对文案</button>
             </div>
 
             <div class="content-scroll">
@@ -475,6 +484,15 @@
       </button>
     </nav>
 
-    <script src="/app.js?v=2.0.1" type="module"></script>
+    <dialog id="contentDraftDialog" class="content-draft-dialog">
+      <form method="dialog"><button class="secondary-button compact" aria-label="关闭文案预览">关闭</button></form>
+      <h2>生成前校对文案</h2>
+      <p>同一方案换风格时复用文案。AI 补充请核对后使用；固定原文与题目不会改写。</p>
+      <label>选择内容<select id="draftItemSelect"></select></label>
+      <p id="contentDraftStatus" role="status"></p>
+      <div id="contentDraftFields"></div>
+      <button id="saveContentDraft" type="button" class="primary-button">保存文案</button>
+    </dialog>
+    <script src="/app.js?v=20261029.2" type="module"></script>
   </body>
 </html>

@@ -1,4 +1,4 @@
-import { imageModels, modelSizes, imagePoints } from "../public/image-models.js";
+import { imageModels, generationSizes, generationRatios, imagePoints } from "../public/image-models.js";
 import { buildEvolinkImageRequest } from "./evolinkRequest.js";
 import "./polyfills.js";
 import express from "express";
@@ -13,8 +13,10 @@ import http from "node:http";
 import https from "node:https";
 import { GoogleGenAI } from "@google/genai";
 import { dimensionsForRatio, makeMockPng } from "./png.js";
-import { buildEducationPrompt } from "./promptBuilder.js";
-import { imageSizes, ratios, stylePacks } from "./styles.js";
+import { buildEducationPrompt, promptVersion } from "./promptBuilder.js";
+import { enrichCustomContent, prepareEducationContent } from "./contentPreparation.js";
+import { contentLength, contentPolicies } from "../public/content-policy.js";
+import { imageSizes, ratios, stylePacks, resolveStyleId } from "./styles.js";
 import { initDatabase, getUserById, getUserByName, createUser, deductUserQuota, logGeneration, getUserCustomItems, updateUserCustomItems, dbAll, getUnusedCode, useCode, createPaymentOrder, getOrderByNo, fulfillOrder } from "./db.js";
 import { hashPassword, comparePassword, generateAccessToken, authenticateToken } from "./auth.js";
 import { registerWithCode, adjustPoints, reservePoints, refundPoints } from "./db.js";
@@ -27,7 +29,7 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    const allowed = [".pdf", ".md", ".docx", ".txt", ".doc"];
+    const allowed = [".pdf", ".md", ".docx", ".txt"];
     const fileName = file.originalname || file.name || "";
     const ext = path.extname(fileName).toLowerCase();
     if (allowed.includes(ext)) {
@@ -142,7 +144,9 @@ async function readKnowledgePack() {
 }
 
 async function readPlans() {
-  return readJson(plansPath);
+  const plans = await readJson(plansPath);
+  if (plans.some(plan => plan.pages?.length !== 1)) throw new Error('每条内容的方案必须且只能配置一张图片。');
+  return plans;
 }
 
 async function readGeneratedIndex(userId) {
@@ -363,9 +367,8 @@ function makePreviewUrl(outputPath) {
 }
 
 function mapRatioToDalleSize(ratio) {
-  if (ratio === "9:16") return "1024x1792";
-  if (ratio === "16:9") return "1792x1024";
-  return "1024x1024"; // DALL-E 3 default square
+  if (ratio !== "1:1") throw new Error("云雾兼容接口目前仅支持1024×1024方图，请选择1:1。");
+  return "1024x1024";
 }
 
 function callPostApi(url, headers, body) {
@@ -609,7 +612,7 @@ function findInlineImagePart(responseJson) {
 }
 
 async function callGeminiImageApi({ apiKey, prompt, ratio, imageSize }) {
-  const models = ["gemini-3.1-flash-image", "gemini-2.5-flash-image"];
+  const models = imageSize === "1K" ? ["gemini-3.1-flash-image", "gemini-2.5-flash-image"] : ["gemini-3.1-flash-image"];
   const errors = [];
   const ai = new GoogleGenAI({ apiKey });
 
@@ -623,9 +626,7 @@ async function callGeminiImageApi({ apiKey, prompt, ratio, imageSize }) {
         contents: prompt,
         config: {
           responseModalities: ["TEXT", "IMAGE"],
-          responseFormat: {
-            image: imageConfig
-          }
+          imageConfig
         }
       });
 
@@ -896,6 +897,34 @@ app.get("/api/preview-image", async (req, res) => {
   } catch { res.sendStatus(404); }
 });
 
+app.post("/api/enrich-content", authenticateToken, parseLimit, async (req, res) => {
+  try {
+    const result = await enrichCustomContent({ title: req.body.title || "", content: req.body.content || "",
+      policy: req.body.policy || "auto", owner: req.user.id, config: await readConfig() });
+    res.json(result);
+  } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+app.post("/api/prepare-preset", authenticateToken, parseLimit, async (req, res) => {
+  try {
+    const pack = await getContentPack(String(req.body.contentPackId || ""));
+    const plan = (await readPlans()).find(p => p.id === req.body.planId && p.contentPackIds.includes(pack.id));
+    const item = pack.items.find(i => i.id === req.body.itemId);
+    if (!plan || !item) return res.status(400).json({ error: "请选择有效内容与方案。" });
+    const draft = await prepareEducationContent({ item, plan, owner: req.user.id, config: await readConfig(), override: req.body.draft });
+    res.json({ draft, title: item.title, notice: draft.userEdited ? "已保存你编辑的文案，本方案生图时会使用这些内容。" : draft.aiDraft ? "AI 文案草稿，可编辑校对。题目与答案已按题号关联，尚未经人工事实审核。" : "使用原文和固定练习，不需要补写知识。" });
+  } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
+async function prepareImportedText(text, policy, config, owner) {
+  if (!contentPolicies.includes(policy)) throw new Error("请选择有效的内容处理方式。");
+  if (policy !== "strict" && contentLength(text) <= 500) {
+    const enriched = await enrichCustomContent({ content: text, policy, config, owner });
+    if (enriched.enriched) return { modules: [{ ...enriched, id: "custom_001", charCount: contentLength(enriched.content) }], warnings: [enriched.notice] };
+  }
+  return splitIntoModules(text);
+}
+
 app.post("/api/upload-document", authenticateToken, parseLimit, upload.single("file"), async (req, res) => {
   try {
     if (!req.file) {
@@ -907,15 +936,11 @@ app.post("/api/upload-document", authenticateToken, parseLimit, upload.single("f
     const filePath = path.join(uploadsDir, `${crypto.randomUUID()}${path.extname(originalName)}`);
     await fs.writeFile(filePath, req.file.buffer);
 
-    const parsed = await parseDocument(filePath, originalName);
+    const parsed = await parseDocument(filePath, originalName, { preservePages: req.body.mode === "pages" });
     const text = parsed.text;
     if (req.body.mode === "pages") return res.json({ fileName: originalName, text, modules: [], warnings: [] });
     const config = await readConfig();
-    const apiKey = config.apiKey || "";
-    const { modules, warnings } = await splitIntoModules(text, apiKey);
-    if (config.provider !== "mock" && !apiKey) {
-      warnings.push("AI 拆分失败，已回退到基础拆分：未配置 API Key。");
-    }
+    const { modules, warnings } = await prepareImportedText(text, req.body.policy || "strict", config, req.user.id);
 
     res.json({ fileName: originalName, text, modules, warnings });
   } catch (error) {
@@ -931,11 +956,7 @@ app.post("/api/parse-text", authenticateToken, parseLimit, async (req, res) => {
       return;
     }
     const config = await readConfig();
-    const apiKey = config.apiKey || "";
-    const { modules, warnings } = await splitIntoModules(text, apiKey);
-    if (config.provider !== "mock" && !apiKey) {
-      warnings.push("AI 拆分失败，已回退到基础拆分：未配置 API Key。");
-    }
+    const { modules, warnings } = await prepareImportedText(text, req.body.policy || "strict", config, req.user.id);
     res.json({ modules, warnings });
   } catch (error) {
     res.status(500).json({ error: `文本解析失败：${error.message}` });
@@ -1021,7 +1042,7 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
     const outputDir = path.join(defaultOutputDir, String(req.user.id), crypto.randomUUID());
     const reqModel = String(req.body.model || defaultModel);
     if (!imageModels.some(entry => entry.value === reqModel)) return res.status(400).json({ error: "请选择有效生图模型。" });
-    if (!modelSizes(reqModel).includes(imageSize)) return res.status(400).json({ error: "该模型不支持此分辨率，请选择1K或以上分辨率。" });
+    if (!generationSizes(config.provider, reqModel).includes(imageSize)) return res.status(400).json({ error: "当前平台与模型不支持此分辨率，请重新选择。" });
 
     let contentPack;
     let plans;
@@ -1046,7 +1067,7 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
     const plan = contentPackId === "custom"
       ? plans.find((item) => item.id === planId)
       : plans.find((item) => item.id === planId && item.contentPackIds.includes(contentPack.id));
-    const styleId = String(req.body.styleId || plan?.defaultStyleId || "");
+    const styleId = resolveStyleId(String(req.body.styleId || plan?.defaultStyleId || ""));
 
     if (!config.provider || (config.provider !== "mock" && !config.apiKey)) {
       const errorMsg = testMode ? "请先保存模型平台和 API Key。" : "服务器生图平台或密钥未配置，请联系管理员。";
@@ -1067,8 +1088,8 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
       res.status(400).json({ error: "请选择一个有效风格包。" });
       return;
     }
-    if (!ratios.includes(ratio)) {
-      res.status(400).json({ error: "请选择一个有效图片比例。" });
+    if (!generationRatios(config.provider, ratios).includes(ratio)) {
+      res.status(400).json({ error: "当前平台不支持此图片比例，请重新选择。" });
       return;
     }
     if (!imageSizes.some((item) => item.value === imageSize)) {
@@ -1086,6 +1107,7 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
     const itemMap = new Map(contentPack.items.map((item) => [item.id, item]));
     const selectedItems = itemIds.map((id) => itemMap.get(id)).filter(Boolean);
     if (contentPackId === "custom" && selectedItems.some(item => !item.title.trim() || !item.fields?.body?.trim())) return res.status(400).json({ error: "请补全已选图片的标题和正文后再生成。" });
+    if (contentPackId === "custom" && selectedItems.some(item => item.source?.mode === "pages" && item.source?.textMode !== "summarize" && contentLength(item.fields.body) > 800)) return res.status(400).json({ error: "完整保留模式每页最多800字。请精简、分成多页，或选择允许概括。" });
     if (selectedItems.length !== itemIds.length) {
       res.status(400).json({ error: "选中的内容中包含无效条目。" });
       return;
@@ -1113,10 +1135,14 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
     const prompts = [];
     let generationError = "";
     generationLoop: for (const item of selectedItems) {
+      let prepared;
       for (const page of plan.pages) {
         try {
+          if (!prepared) prepared = contentPack.id === "custom" ? {} : await prepareEducationContent({
+            item, plan, config, owner: req.user.id, override: req.body.contentDrafts?.[item.id]
+          });
           const fileBaseName = makeFileBaseName({ item, plan, page, styleId: style.id, ratio, imageSize });
-          const prompt = await buildEducationPrompt({ contentPack, item, plan, page, style, ratio, imageSize });
+          const prompt = await buildEducationPrompt({ contentPack, item, plan, page, style, ratio, imageSize, prepared });
           const activeConfig = {
             ...config,
             model: reqModel || config.model
@@ -1155,6 +1181,8 @@ app.post("/api/generate", authenticateToken, async (req, res) => {
             imageSize
           });
           prompts.push({
+            promptVersion,
+            preparedContent: prepared,
             contentPackId: contentPack.id,
             itemId: item.id,
             poemId: contentPack.type === "poem" ? item.id : undefined,

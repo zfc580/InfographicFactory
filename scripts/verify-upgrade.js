@@ -44,7 +44,7 @@ try {
   passed("长文不膨胀，超长输入明确拒绝而非截断");
   const source = "学习时先阅读，再画出关键词，最后用自己的语言解释。";
   const prompt = await buildEducationPrompt({ contentPack:{id:"custom"}, item:{type:"custom",fields:{body:source}}, style:stylePacks[0], ratio:"3:4", imageSize:"1K" });
-  assert.ok(prompt.includes(source)); assert.ok(prompt.includes("1—4条")); assert.ok(prompt.includes("40%—50%")); assert.ok(!prompt.includes("请基于给定内容生成适合小学生"));
+  assert.ok(prompt.includes(source)); assert.ok(prompt.includes("唯一事实依据")); assert.ok(prompt.includes("保留数字")); assert.ok(!prompt.includes("请基于给定内容生成适合小学生"));
   passed("自定义提示词使用独立视觉摘要结构和事实约束");
   // Use normal production config path (not the legacy test-only config branch).
   server = spawn(process.execPath, ["src/server.js"], { cwd:root, env:{...process.env, PORT:"5208", NODE_ENV:"development", DEFAULT_PROVIDER:"mock", INIT_FREE_QUOTA:"100"}, stdio:["ignore","pipe","pipe"] });
@@ -91,6 +91,16 @@ try {
   assert.equal((await api("/api/custom-items",{token,method:"POST",body:{items:[item]}})).status,200);
   assert.deepEqual((await api("/api/custom-items",{token:other.token})).data.items,[]);
   passed("API层357字只得到一张图，自定义内容按账号隔离");
+  assert.equal((await api('/api/enrich-content',{method:'POST',body:{content:'月亮'}})).status,401);
+  const strictDraft=await api('/api/enrich-content',{token,method:'POST',body:{title:'月亮',content:'月亮',policy:'strict'}});
+  assert.equal(strictDraft.status,200);assert.equal(strictDraft.data.content,'月亮');assert.equal(strictDraft.data.enriched,false);
+  const unavailable=await api('/api/enrich-content',{token,method:'POST',body:{content:'月亮',policy:'auto'}});
+  assert.equal(unavailable.status,400);assert.match(unavailable.data.error,/未配置/);
+  const presetItems=(await api('/api/content-items?packId=primary_poems_75')).data.items;
+  const presetDraft=await api('/api/prepare-preset',{token,method:'POST',body:{contentPackId:'primary_poems_75',planId:'poem_recite_checkin',itemId:presetItems[0].id}});
+  assert.equal(presetDraft.status,200);assert.ok(presetDraft.data.draft.exercises.length>0);
+  assert.equal((await api('/api/auth/me',{token})).data.quota,150);
+  passed('内容准备接口鉴权、严格保留、未配置文本AI明确报错、原文练习不调用AI且不扣生图积分');
   const body={model:"gpt-image-2",contentPackId:"custom",itemIds:[item.id],planId:"poem_xiaohongshu_combo",styleId:stylePacks[0].id,ratio:"3:4",imageSize:"1K"};
   assert.equal((await api("/api/generate",{token,method:"POST",body:{...body,model:"cheap-unknown"}})).status,400);
   assert.equal(defaultModel, "gpt-image-2.5-flare");
@@ -98,13 +108,14 @@ try {
   for (const imageSize of ["1K", "2K", "4K"]) {
     assert.equal(imagePoints(defaultModel, imageSize), 10);
     assert.equal(imagePoints("gpt-image-2", imageSize), 10);
-    assert.equal(imagePoints("z-image-turbo", imageSize), 2);
+    if (imageSize === "1K") assert.equal(imagePoints("z-image-turbo", imageSize), 2);
+    else assert.throws(()=>imagePoints("z-image-turbo", imageSize));
     assert.deepEqual(buildEvolinkImageRequest({prompt:"test",ratio:"3:4",model:defaultModel,imageSize}),
       {model:defaultModel,prompt:"test",size:"3:4",resolution:imageSize,quality:"medium",n:1});
   }
   assert.equal(imagePoints("z-image-turbo", "512"), 1);
   assert.deepEqual(buildEvolinkImageRequest({prompt:"test",model:"z-image-turbo",imageSize:"512"}),
-    {model:"z-image-turbo",prompt:"test",size:"1:1"});
+    {model:"z-image-turbo",prompt:"test",size:"512x512"});
   assert.throws(()=>buildEvolinkImageRequest({prompt:"test",model:defaultModel,imageSize:"512"}));
   assert.equal((await api("/api/generate",{token,method:"POST",body:{...body,model:defaultModel,imageSize:"512"}})).status,400);
   assert.equal((await api("/api/auth/me",{token})).data.quota,150);
@@ -135,10 +146,10 @@ try {
     for(let i=0;i<80;i++) { try { if((await fetch("http://127.0.0.1:5209/api/health")).ok) break; } catch{} await new Promise(r=>setTimeout(r,100)); }
     const failure = await fetch("http://127.0.0.1:5209/api/generate", { method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify(body) });
     assert.equal(failure.status,500); await failure.text();
-    assert.equal((await api("/api/auth/me",{token})).data.quota,140);
+    const afterFailure=await api("/api/auth/me",{token});assert.equal(afterFailure.data.quota,140,JSON.stringify(afterFailure));
     const failedNew = await fetch("http://127.0.0.1:5209/api/generate", { method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({...body,model:defaultModel}) });
     assert.equal(failedNew.status,500); await failedNew.text();
-    assert.equal((await api("/api/auth/me",{token})).data.quota,140);
+    const afterNewFailure=await api("/api/auth/me",{token});assert.equal(afterNewFailure.data.quota,140,JSON.stringify(afterNewFailure));
     passed("实际生成路由失败后自动退还预留积分，错误平台不会悄悄生成Mock并扣费");
   } finally { failureServer.kill(); await new Promise(r=>failureServer.once("exit",r)); }
   let pageId = 0;
@@ -165,7 +176,7 @@ try {
   assert.equal((await api('/api/auth/me',{token})).data.quota,80);
   pageItems[0].fields.visualNotes='字'.repeat(2001);
   assert.equal((await api('/api/custom-items',{token,method:'POST',body:{items:pageItems}})).status,400);
-  const form=new FormData();form.append('mode','pages');form.append('file',new Blob(['第一页\n原始正文\n---\n第二页\n第二段正文']),'pages.txt');
+  const form=new FormData();form.append('mode','pages');form.append('file',new Blob(['# 第一页\n原始正文\n---\n# 第二页\n第二段正文']),'pages.md');
   const uploaded=await fetch(base+'/api/upload-document',{method:'POST',headers:{Authorization:`Bearer ${token}`},body:form});
   assert.equal(uploaded.status,200);const uploadedData=await uploaded.json();assert.equal(parsePages(uploadedData.text).length,2);assert.deepEqual(uploadedData.modules,[]);
   passed('空白页禁止生图且不扣分，画面说明限长，文件按页导入只提取原文不调用自动拆分');
@@ -176,6 +187,13 @@ try {
   assert.equal(newImage.data.remainingQuota,90);
   assert.equal(newImage.data.outputs[0].model,"mock"); // Isolated provider does not make paid calls.
   passed('Default GPT IMAGE 2.5 generation deducts provisional 10 points');
+  const singlePreset={...body,contentPackId:'primary_poems_75',itemIds:[presetItems[0].id],planId:'poem_recite_checkin'};
+  const reciteImage=await api('/api/generate',{token:other.token,method:'POST',body:singlePreset});
+  assert.equal(reciteImage.status,200,JSON.stringify(reciteImage.data));assert.equal(reciteImage.data.outputs.length,1);assert.equal(reciteImage.data.remainingQuota,80);
+  assert.match(reciteImage.data.prompts[0].prompt,/自测题/);assert.match(reciteImage.data.prompts[0].prompt,/参考答案/);
+  const allInOne=await api('/api/generate',{token:other.token,method:'POST',body:{...singlePreset,planId:'poem_xhs_note',contentDrafts:{[presetItems[0].id]:{translation:'江南适合采莲，莲叶茂盛，鱼儿游动。',annotations:['何田田：莲叶茂盛的样子。'],theme:'江南采莲的欢乐。',studyNotes:['结合莲叶和鱼儿理解画面。']}}}});
+  assert.equal(allInOne.status,200,JSON.stringify(allInOne.data));assert.equal(allInOne.data.outputs.length,1);assert.equal(allInOne.data.remainingQuota,70);
+  passed('原双页自测和六页组合均只输出一张，题答同图，每条只扣一次积分（Mock离线验证）');
   let last;
   for(let i=0;i<12;i++) last = await api("/api/auth/login",{method:"POST",body:{username:"missing",password:"incorrect"}});
   assert.equal(last.status,429);

@@ -9,7 +9,7 @@ assert.equal(new Set(poems.map(p=>p.lines.join('').replace(/[^\p{Script=Han}]/gu
 assert.ok(poems.every(p=>p.tags.length && p.lines.length && p.author.length<25));
 assert.ok(poems.filter(p=>p.tags.some(t=>t.includes('中秋'))).length>=3);
 assert.ok(!poems.find(p=>p.title==='咏柳').tags.includes('思乡'));
-const options={contentPack:{id:'primary_poems_75',name:'小学古诗词'},item:{title:'测试',type:'poem',fields:{originalText:'床前明月光。'},tags:['SEARCH_ONLY_SENTINEL']},plan:{name:'原文',includedFields:[]},page:{name:'原文',instruction:'展示原文'},style:stylePacks[0],ratio:'3:4',imageSize:'1K'};
+const options={contentPack:{id:'primary_poems_75',name:'小学古诗词'},item:{title:'测试',type:'poem',fields:{originalText:'床前明月光。'},tags:['SEARCH_ONLY_SENTINEL']},plan:{name:'原文',includedFields:[]},page:{name:'原文',instruction:'展示原文',fields:['title','originalText']},style:stylePacks[0],ratio:'3:4',imageSize:'1K'};
 const prompt=await buildEducationPrompt(options);
 assert.ok(!prompt.includes('SEARCH_ONLY_SENTINEL'));assert.ok(prompt.includes('床前明月光'));
 console.log('PASS: 112篇数据去重与标签；中秋搜索覆盖；搜索标签不进入提示词。未调用生图API。');

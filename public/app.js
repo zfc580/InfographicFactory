@@ -1,6 +1,67 @@
-import { defaultModel, imageModels, modelSizes, imagePoints } from "./image-models.js";
+import { defaultModel, imageModels, generationSizes, generationRatios, zImageDimensions, imagePoints } from "./image-models.js?v=2.2.0";
 import { parsePages, mergePageOutputs } from "./page-content.js";
 import { makeDownloadUrl, safeDownloadName } from "./download.js";
+import { needsEnrichment, contentLength } from "./content-policy.js";
+
+function pageReady(page) {
+  return Boolean(page?.title.trim() && page?.content.trim()) || Boolean(page && needsEnrichment(page, state.contentPolicy));
+}
+async function enrichSelectedContent(ids, force = false) {
+  for (const mod of state.customModules.filter(p => ids.includes(p.id))) {
+    const policy = force ? "enrich" : state.contentPolicy;
+    if (!needsEnrichment(mod, policy)) continue;
+    const result = await getJson("/api/enrich-content", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: mod.title, content: mod.content, policy }) });
+    if (result.enriched) Object.assign(mod, { ...result, originalTitle: mod.originalTitle ?? mod.title });
+  }
+  if (state.customMode === "pages") updateCustomWorkspace(); else renderCustomModules();
+}
+
+function contentDraftKey(itemId) { return [state.activeContentPackId, state.selectedPlanId, itemId].join(":"); }
+async function loadPresetDraft(itemId) {
+  const dialog = document.querySelector("#contentDraftDialog");
+  const status = dialog.querySelector("#contentDraftStatus");
+  const fields = dialog.querySelector("#contentDraftFields");
+  const save = dialog.querySelector("#saveContentDraft");
+  save.disabled = true; fields.replaceChildren(); status.textContent = "正在准备文案…";
+  const key = contentDraftKey(itemId);
+  const result = await getJson("/api/prepare-preset", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contentPackId: state.activeContentPackId, planId: state.selectedPlanId, itemId }) });
+  if (document.querySelector("#draftItemSelect").value !== itemId) return;
+  const draft = structuredClone(state.contentDrafts[key] || result.draft);
+  const editors = [];
+  for (const [name, label] of [["translation","白话大意"],["annotations","字词注释（每行一条）"],["theme","主题理解"],["studyNotes","理解要点（每行一条）"]]) {
+    if (!draft[name]) continue;
+    const field = document.createElement("label"); field.textContent = label;
+    const input = document.createElement("textarea"); input.value = Array.isArray(draft[name]) ? draft[name].join("\n") : draft[name];
+    const limits = draft.limits || {};
+    input.maxLength = name === 'translation' ? (limits.translation || 120) : name === 'theme' ? (limits.theme || 35) : name === 'annotations' ? 100 : 70; field.append(input); fields.append(field);
+    editors.push(() => { draft[name] = Array.isArray(draft[name]) ? input.value.split("\n").map(s=>s.trim()).filter(Boolean) : input.value; });
+  }
+  for (const exercise of draft.exercises || []) {
+    const section = document.createElement("fieldset"), legend = document.createElement("legend");
+    legend.textContent = exercise.id + " · " + exercise.question; section.append(legend);
+    for (const [name,label] of [["answer","答案"],["explanation","解析"]]) {
+      const field = document.createElement("label");field.textContent=label;
+      const input = document.createElement("textarea");input.value=exercise[name];input.maxLength=state.activeContentPackId === 'primary_poems_75' ? 400 : (draft.limits?.[name] || 90);
+      input.readOnly=state.activeContentPackId==="primary_poems_75";
+      field.append(input);section.append(field);editors.push(()=>exercise[name]=input.value);
+    }
+    fields.append(section);
+  }
+  if (!editors.length) fields.textContent = "这个方案直接使用原文和已有资料，没有需要补写的文案。";
+  status.textContent = result.notice;
+  save.disabled = false;
+  save.onclick = async () => {
+    save.disabled = true;
+    try {
+      editors.forEach(fn=>fn());
+      const saved = await getJson("/api/prepare-preset", {method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({contentPackId:state.activeContentPackId,planId:state.selectedPlanId,itemId,draft})});
+      state.contentDrafts[key] = saved.draft; status.textContent = "文案已保存，本方案生成时会使用这些内容。";
+    } catch(error) { status.textContent=error.message; } finally { save.disabled=false; }
+  };
+}
 
 function newPage() { return { id: crypto.randomUUID(), title: '', content: '', visualNotes: '', mode: 'pages' }; }
 function restorePageDraft() {
@@ -8,6 +69,7 @@ function restorePageDraft() {
   if (state.draftOwner === owner) return;
   const guestPages = state.draftOwner === 'guest' && owner !== 'guest' && state.pageDrafts.some(p=>p.title || p.content) ? state.pageDrafts : null;
   state.draftOwner = owner; state.pageDrafts = [newPage()]; state.activePage = 0;
+  state.contentDrafts = {};
   state.autoModules = []; state.customModules = []; state.generatedOutputs = []; state.filePagesImported = false;
   try {
     const draft = JSON.parse(sessionStorage.getItem(`page-draft:${owner}`) || 'null');
@@ -24,7 +86,7 @@ function replacePages(pages) {
   updateCustomWorkspace(); return true;
 }
 function setCustomMode(mode) {
-  if (state.isGenerating || mode === state.customMode) return;
+  if (state.isGenerating || state.isPreparing || mode === state.customMode) return;
   if (state.customMode === 'auto') state.autoModules = state.customModules;
   state.customMode = mode;
   state.customModules = mode === 'pages' ? state.pageDrafts : state.autoModules;
@@ -33,6 +95,8 @@ function setCustomMode(mode) {
   if (mode === 'auto') renderCustomModules();
 }
 function pageCost() { return imagePoints(state.selectedModel, state.selectedImageSize); }
+function availableSizes() { return generationSizes(state.config.provider, state.selectedModel); }
+function validPageLength(page) { return page.textMode === 'summarize' || contentLength(page.content) <= 800; }
 function updateSeriesActions() {
   const all = document.querySelector('#generateSeries'), one = document.querySelector('#generateCurrent');
   if (!all) return;
@@ -44,12 +108,20 @@ function updateSeriesActions() {
   const ready = state.activeSourceTab === 'custom' && state.customMode === 'pages';
   all.textContent = `生成整套 ${count} 张 · ${count * pageCost()} 积分`;
   one.textContent = `仅生成当前页 · ${pageCost()} 积分`;
-  all.disabled = !ready || state.isGenerating || state.pageDrafts.some(p => !p.title.trim() || !p.content.trim()) || !state.config.hasApiKey && state.config.provider !== 'mock';
-  one.disabled = !ready || state.isGenerating || !p?.title.trim() || !p?.content.trim();
+  all.disabled = !ready || state.isGenerating || state.isPreparing || state.pageDrafts.some(p => !pageReady(p) || !validPageLength(p)) || !state.config.hasApiKey && state.config.provider !== 'mock';
+  one.disabled = !ready || state.isGenerating || state.isPreparing || !pageReady(p) || !validPageLength(p);
   document.querySelector('#seriesCost').textContent = state.isGenerating ? '正在生成，请保持页面打开…' : '未生成成功的图片退还积分';
-  document.querySelectorAll('#customContentPane input, #customContentPane textarea, #customContentPane button, #pageOutline button').forEach(el => { if (state.isGenerating) el.dataset.generationLocked = 'true'; else if (el.dataset.generationLocked) { el.disabled = false; delete el.dataset.generationLocked; } if (state.isGenerating) el.disabled = true; });
+  document.querySelectorAll('#customContentPane input, #customContentPane textarea, #customContentPane select, #customContentPane button, #pageOutline button').forEach(el => {
+    if (state.isGenerating || state.isPreparing) {
+      if (!el.dataset.generationLocked) el.dataset.previousDisabled = String(el.disabled);
+      el.dataset.generationLocked = 'true'; el.disabled = true;
+    }
+  });
 }
 function updateCustomWorkspace(fillEditor = true) {
+  if (!state.isPreparing && !state.isGenerating) document.querySelectorAll('[data-generation-locked]').forEach(el => {
+    el.disabled = el.dataset.previousDisabled === 'true'; delete el.dataset.generationLocked; delete el.dataset.previousDisabled;
+  });
   const custom = state.activeSourceTab === 'custom', pages = state.customMode === 'pages';
   document.querySelector('#customTitle').textContent = pages ? '编辑页面内容' : '自定义内容';
   document.querySelector('#bulkPages').hidden = !pages;
@@ -63,7 +135,7 @@ function updateCustomWorkspace(fillEditor = true) {
   document.querySelector('#pageEditor').hidden = !pages || state.inputSource === 'file' && !state.filePagesImported;
   document.querySelector('#pageCountLabel').hidden = !pages;
   els.customModuleList.hidden = pages;
-  document.querySelector('#modeDescription').textContent = pages ? '每页对应一张图片，不再拆分' : '500 字以内生成一张视觉摘要';
+  document.querySelector('#modeDescription').textContent = pages ? '每页对应一张图片，不再拆分' : '短主题可丰富，500 字以内不自动拆页';
   if (pages) {
     state.customModules = state.pageDrafts;
     state.selectedCustomModuleIds = new Set(state.pageDrafts.map(p => p.id));
@@ -89,12 +161,20 @@ function updateCustomWorkspace(fillEditor = true) {
     document.querySelector('#addPage').disabled = state.pageDrafts.length >= 50;
   }
   const select = document.querySelector('#compactStyleSelect');
+  document.querySelector('#contentPolicy').value = state.contentPolicy;
+  if (pages) {
+    const current = state.pageDrafts[state.activePage];
+    document.querySelector('#pageTextMode').value = current.textMode || 'verbatim';
+    document.querySelector('#restorePageSource').hidden = !current.enriched;
+    document.querySelector('#enrichmentStatus').textContent = current.enriched ? '已补充，可继续编辑；生图时不再扩写' : '';
+    document.querySelector('#enrichPage').disabled = state.isPreparing || state.isGenerating || current.enriched || !contentLength(current.content || current.title);
+  }
   if (select.options.length !== state.styles.length) select.replaceChildren(...state.styles.map(style => new Option(style.name, style.id)));
   select.value = state.selectedStyleId;
   document.querySelector('#seriesModel').value = state.selectedModel;
   document.querySelector('#seriesRatio').value = state.selectedRatio;
   const sizes = document.querySelector('#seriesSize');
-  sizes.replaceChildren(...modelSizes(state.selectedModel).map(v=>new Option(v,v)));
+  sizes.replaceChildren(...availableSizes().map(v=>new Option(state.selectedModel === 'z-image-turbo' ? v + ' · ' + zImageDimensions(state.selectedRatio, v).replace('x','×') : v,v)));
   sizes.value = state.selectedImageSize;
   updateSelectionCount();
 }
@@ -138,6 +218,10 @@ const state = {
   config: { provider: "mock", hasApiKey: false, apiKey: "" },
   defaultOutputDir: "",
   isGenerating: false,
+  isPreparing: false,
+  contentPolicy: "auto",
+  contentDrafts: {},
+  styleManuallySelected: false,
   activeSourceTab: "preset",
   customModules: [],
   customMode: "pages",
@@ -345,7 +429,7 @@ function updateConfigStatus() {
 }
 
 function setSourceTab(tabName) {
-  if (state.isGenerating) return;
+  if (state.isGenerating || state.isPreparing) return;
   state.activeSourceTab = tabName;
   document.querySelector(".app-shell").classList.toggle("is-custom", tabName === "custom");
   updateCustomWorkspace();
@@ -370,7 +454,7 @@ function setSourceTab(tabName) {
     const customPlan = state.generationPlans.find((p) => p.id === "custom_single_page");
     if (customPlan) {
       state.selectedPlanId = customPlan.id;
-      state.selectedStyleId = customPlan.defaultStyleId || state.styles[0]?.id || "";
+      if (!state.styleManuallySelected) state.selectedStyleId = customPlan.defaultStyleId || state.styles[0]?.id || "";
       renderPlans();
       renderStyles();
     }
@@ -379,7 +463,7 @@ function setSourceTab(tabName) {
     const firstPlan = plansForActivePack()[0];
     if (firstPlan && state.selectedPlanId === "custom_single_page") {
       state.selectedPlanId = firstPlan.id;
-      state.selectedStyleId = firstPlan.defaultStyleId || state.styles[0]?.id || "";
+      if (!state.styleManuallySelected) state.selectedStyleId = firstPlan.defaultStyleId || state.styles[0]?.id || "";
       renderPlans();
       renderStyles();
     }
@@ -407,7 +491,7 @@ function updateOverviewStats() {
     els.totalContentStat.textContent = packTotal > 0 ? `${packTotal} 条` : "加载中";
   }
   if (els.planStat) {
-    els.planStat.textContent = plan ? `${plan.pages.length} 页/条` : "未选择";
+    els.planStat.textContent = plan ? '1 张/条' : "未选择";
   }
   if (els.outputStat) {
     els.outputStat.textContent = `${estimateOutputCount()} 张`;
@@ -461,7 +545,7 @@ function renderPlans() {
     button.innerHTML = `
       <div>
         <strong>${escapeHtml(plan.name)}</strong>
-        <small>${plan.pages.length} 页/条 · ${escapeHtml(purposeText(plan.purpose))}</small>
+        <small>1 张/条 · ${escapeHtml(purposeText(plan.purpose))}</small>
       </div>
       <p>${escapeHtml(plan.description)}</p>
       <span>${escapeHtml(plan.includedFields.slice(0, 5).join(" / "))}</span>
@@ -470,7 +554,7 @@ function renderPlans() {
     els.planGrid.append(button);
   }
   const plan = activePlan();
-  els.planMeta.textContent = plan ? `${plan.pages.length} 页/条 · ${plan.suitableFor}` : "选择用途";
+  els.planMeta.textContent = plan ? '每条内容生成 1 张图片' : "选择用途";
   updateOverviewStats();
 }
 
@@ -552,16 +636,17 @@ function renderStyles() {
     button.className = `style-card ${style.id === state.selectedStyleId ? "active" : ""}`;
     button.setAttribute("aria-pressed", String(style.id === state.selectedStyleId));
     button.innerHTML = `
-      <div class="style-preview" style="background: ${style.preview.background}">
-        <span>${escapeHtml(style.preview.label)}</span>
+      <div class="style-preview">
+        <img src="${escapeHtml(style.preview.image)}" alt="${escapeHtml(style.name)}纯画面示意" width="640" height="400" decoding="async" />
       </div>
       <div>
         <h3>${escapeHtml(style.name)}</h3>
-        <p>${escapeHtml(style.description)}</p>
+        <p>${escapeHtml(style.preview.label)}</p>
       </div>
     `;
     button.addEventListener("click", () => {
       state.selectedStyleId = style.id;
+      state.styleManuallySelected = true;
       renderStyles();
       updateRunSummary();
       updateGenerateButtons();
@@ -572,7 +657,11 @@ function renderStyles() {
 
 function renderRatios() {
   els.ratioGroup.innerHTML = "";
-  for (const ratio of state.ratios) {
+  const available = generationRatios(state.config.provider, state.ratios);
+  if (!available.includes(state.selectedRatio)) state.selectedRatio = available[0];
+  document.querySelector('#seriesRatio').replaceChildren(...available.map(r=>new Option(r,r)));
+  document.querySelector('#seriesRatio').value = state.selectedRatio;
+  for (const ratio of available) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = `ratio-button ${ratio === state.selectedRatio ? "active" : ""}`;
@@ -582,6 +671,7 @@ function renderRatios() {
     button.addEventListener("click", () => {
       state.selectedRatio = ratio;
       renderRatios();
+      renderImageSizes();
       updateRunSummary();
       updateGenerateButtons();
     });
@@ -591,11 +681,13 @@ function renderRatios() {
 
 function renderImageSizes() {
   els.imageSizeGroup.innerHTML = "";
-  for (const size of state.imageSizes.filter(size => modelSizes(state.selectedModel).includes(size.value))) {
+  if (!availableSizes().includes(state.selectedImageSize)) state.selectedImageSize = '1K';
+  for (const size of state.imageSizes.filter(size => availableSizes().includes(size.value))) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = `resolution-button ${size.value === state.selectedImageSize ? "active" : ""}`;
-    button.innerHTML = `${escapeHtml(size.label)}<span>${escapeHtml(size.description)}</span>`;
+    const description = state.config.provider === 'yunwu' ? '兼容模式 · 1024×1024 方图' : state.selectedModel === 'z-image-turbo' ? zImageDimensions(state.selectedRatio, size.value).replace('x','×') + ' 像素' : size.description;
+    button.innerHTML = `${escapeHtml(size.label)}<span>${escapeHtml(description)}</span>`;
     button.setAttribute("role", "radio");
     button.setAttribute("aria-checked", String(size.value === state.selectedImageSize));
     button.addEventListener("click", () => {
@@ -620,7 +712,7 @@ function renderModels() {
     button.setAttribute("aria-checked", String(model.value === state.selectedModel));
     button.addEventListener("click", () => {
       state.selectedModel = model.value;
-      if (!modelSizes(state.selectedModel).includes(state.selectedImageSize)) state.selectedImageSize = "1K";
+      if (!availableSizes().includes(state.selectedImageSize)) state.selectedImageSize = "1K";
       renderImageSizes();
       renderModels();
       updateRunSummary();
@@ -778,7 +870,7 @@ function updateRunSummary() {
     els.runSummary.innerHTML = `
       <strong>生成清单</strong>
       <span>模式：自定义内容</span>
-      <span>方案：${escapeHtml(plan.name)}，${plan.pages.length} 页/模块</span>
+      <span>方案：${escapeHtml(plan.name)}，1 张/项</span>
       <span>风格：${escapeHtml(style?.name || "未选择")}</span>
       <span>已选：${moduleCount} 个模块，预计输出 ${total} 张</span>
     `;
@@ -795,7 +887,7 @@ function updateRunSummary() {
   els.runSummary.innerHTML = `
     <strong>生成清单</strong>
     <span>内容包：${escapeHtml(pack.name)}</span>
-    <span>方案：${escapeHtml(plan.name)}，${plan.pages.length} 页/条</span>
+    <span>方案：${escapeHtml(plan.name)}，1 张/条</span>
     <span>风格：${escapeHtml(style?.name || "未选择")}</span>
     <span>已选：${selectedCount} 条，预计输出 ${total} 张</span>
     <small>${escapeHtml(plan.pages.map((page) => page.name).join(" / "))}</small>
@@ -813,10 +905,11 @@ function getMissingRequirements() {
   const missing = [];
   const hasConfig = state.config.provider === "mock" || state.config.hasApiKey;
   const isCustom = state.activeSourceTab === "custom";
-  if (state.isGenerating) missing.push("当前正在生成，请等待完成");
+  if (state.isGenerating || state.isPreparing) missing.push("当前正在准备或生成，请等待完成");
   if (isCustom) {
     if (state.selectedCustomModuleIds.size === 0) missing.push("请填写图片内容，或切换自动整理导入原文");
-    if (state.customModules.some(m => state.selectedCustomModuleIds.has(m.id) && (!m.title.trim() || !m.content.trim()))) missing.push("补全已选图片的标题和正文");
+    if (state.customModules.some(m => state.selectedCustomModuleIds.has(m.id) && !pageReady(m))) missing.push("请填写主题，或补全标题和正文");
+    if (state.customMode === "pages" && state.customModules.some(m => state.selectedCustomModuleIds.has(m.id) && m.textMode !== "summarize" && contentLength(m.content) > 800)) missing.push("完整保留每页最多800字，请精简或选择允许概括");
     // In custom mode, plan is auto-assigned; only check it exists in generationPlans
     const customPlan = state.generationPlans.find((p) => p.id === "custom_single_page");
     if (!customPlan) missing.push("自定义生成方案未加载，请刷新页面");
@@ -888,7 +981,7 @@ function setPlan(planId) {
   const plan = state.generationPlans.find((item) => item.id === planId);
   if (!plan) return;
   state.selectedPlanId = plan.id;
-  state.selectedStyleId = plan.defaultStyleId || state.selectedStyleId || state.styles[0]?.id || "";
+  if (!state.styleManuallySelected) state.selectedStyleId = plan.defaultStyleId || state.selectedStyleId || state.styles[0]?.id || "";
   renderPlans();
   renderStyles();
   updateSelectionCount();
@@ -904,7 +997,7 @@ async function setContentPack(packId) {
   state.selectedItemIds.clear();
   const firstPlan = plansForActivePack()[0];
   state.selectedPlanId = firstPlan?.id || "";
-  state.selectedStyleId = firstPlan?.defaultStyleId || state.styles[0]?.id || "";
+  if (!state.styleManuallySelected) state.selectedStyleId = firstPlan?.defaultStyleId || state.styles[0]?.id || "";
   logToServer(`setContentPack loaded plan: selectedPlanId=${state.selectedPlanId}, selectedStyleId=${state.selectedStyleId}`);
   await loadItems();
   logToServer(`setContentPack loadItems done`);
@@ -964,7 +1057,10 @@ async function generate(onlyPageId = null) {
   logMessage("正在准备画面内容，生成需要一些时间，请保持页面打开…");
 
   try {
-    if (contentPackId === "custom") await syncCustomItemsToServer();
+    if (contentPackId === "custom") {
+      await enrichSelectedContent(itemIds);
+      await syncCustomItemsToServer();
+    }
     const result = await getJson("/api/generate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -976,7 +1072,8 @@ async function generate(onlyPageId = null) {
         ratio: state.selectedRatio,
         imageSize: state.selectedImageSize,
         outputDir: els.outputDirInput.value.trim(),
-        model: state.selectedModel
+        model: state.selectedModel,
+        contentDrafts: Object.fromEntries(itemIds.map(id=>[id,state.contentDrafts[contentDraftKey(id)]]).filter(([,draft])=>draft))
       })
     });
     state.generatedOutputs = contentPackId === "custom" ? mergePageOutputs(state.generatedOutputs, result.outputs || [], state.customModules.map(m => m.id)) : (result.outputs || []);
@@ -1039,14 +1136,20 @@ function renderCustomModules() {
 
     const body = document.createElement("div");
     body.className = "custom-module-body";
-    body.innerHTML = `
-      <div class="custom-module-title">${escapeHtml(mod.title)}</div>
-      <div class="custom-module-preview">${escapeHtml(mod.content)}</div>
-    `;
+    const titleInput=document.createElement("input");titleInput.value=mod.title;titleInput.maxLength=100;titleInput.setAttribute("aria-label","图片标题");
+    const contentInput=document.createElement("textarea");contentInput.value=mod.content;contentInput.maxLength=15000;contentInput.setAttribute("aria-label","图片正文");
+    titleInput.addEventListener("input",()=>{mod.title=titleInput.value;updateSelectionCount();});
+    contentInput.addEventListener("input",()=>{mod.content=contentInput.value;mod.charCount=contentLength(mod.content);meta.textContent=mod.charCount+" 字 · 可编辑";updateSelectionCount();});
+    body.append(titleInput,contentInput);
+    if(mod.enriched){
+      const restore=document.createElement("button");restore.type="button";restore.className="secondary-button compact";restore.textContent="恢复原文";
+      restore.addEventListener("click",()=>{mod.content=mod.originalContent || "";mod.enriched=false;mod.charCount=contentLength(mod.content);state.contentPolicy="strict";renderCustomModules();updateCustomWorkspace(false);});
+      body.append(restore);
+    }
 
     const meta = document.createElement("span");
     meta.className = "custom-module-meta";
-    meta.textContent = `${mod.charCount} 字原文 · 1 张图`;
+    meta.textContent = contentLength(mod.content)+" 字 · "+(mod.enriched ? "AI已补充，可校对" : "原文")+" · 1 张图";
 
     label.append(input, body, meta);
     fragment.append(label);
@@ -1064,7 +1167,7 @@ function getFileExt(fileName) {
 }
 
 async function uploadFile(file) {
-  if (!file) return;
+  if (!file || state.isPreparing || state.isGenerating) return;
   const ext = getFileExt(file.name);
   const allowed = [".pdf", ".md", ".docx", ".txt"];
   if (!allowed.includes(ext)) {
@@ -1078,6 +1181,7 @@ async function uploadFile(file) {
     return;
   }
 
+  state.isPreparing = true; updateCustomWorkspace(false);
   els.uploadStatus.textContent = "正在上传和解析...";
   els.uploadStatus.className = "upload-status loading";
   els.uploadDropZone.style.pointerEvents = "none";
@@ -1087,6 +1191,7 @@ async function uploadFile(file) {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("mode", state.customMode);
+    formData.append("policy", state.contentPolicy);
     const headers = {};
     const token = localStorage.getItem("token");
     if (token) {
@@ -1122,16 +1227,19 @@ async function uploadFile(file) {
   } finally {
     els.uploadDropZone.style.pointerEvents = "";
     els.uploadDropZone.style.opacity = "";
+    state.isPreparing = false; updateCustomWorkspace(false);
   }
 }
 
 async function parseTextInput() {
+  if (state.isPreparing || state.isGenerating) return;
   const text = els.customTextarea.value.trim();
   if (!text) {
     els.customWarnings.innerHTML = '<div class="custom-warning-item">请先输入内容</div>';
     return;
   }
 
+  state.isPreparing = true; updateCustomWorkspace(false);
   els.parseTextButton.disabled = true;
   els.customTextarea.readOnly = true;
   els.parseTextButton.textContent = "整理中…";
@@ -1146,7 +1254,7 @@ async function parseTextInput() {
     const response = await fetch("/api/parse-text", {
       method: "POST",
       headers: headers,
-      body: JSON.stringify({ text })
+      body: JSON.stringify({ text, policy: state.contentPolicy })
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "解析失败");
@@ -1168,6 +1276,7 @@ async function parseTextInput() {
     els.customTextarea.readOnly = false;
     els.parseTextButton.textContent = "整理成图";
     els.parseTextButton.disabled = false;
+    state.isPreparing = false; updateCustomWorkspace(false);
   }
 }
 
@@ -1648,6 +1757,32 @@ async function init() {
 }
 
 els.settingsButton.addEventListener("click", openSettings);
+document.querySelector('#contentPolicy').addEventListener('change', e => { state.contentPolicy=e.target.value;updateCustomWorkspace(false); });
+document.querySelector('#pageTextMode').addEventListener('change', e => { state.pageDrafts[state.activePage].textMode=e.target.value;updateCustomWorkspace(false); });
+document.querySelector('#enrichPage').addEventListener('click', async () => {
+  if (state.isPreparing || state.isGenerating) return;
+  state.isPreparing=true;updateCustomWorkspace(false);
+  try { await enrichSelectedContent([state.pageDrafts[state.activePage].id], true); }
+  catch(error) { renderCustomWarnings([error.message]); }
+  finally { state.isPreparing=false;updateCustomWorkspace(); }
+});
+document.querySelector('#restorePageSource').addEventListener('click', () => {
+  const page=state.pageDrafts[state.activePage];
+  if (!page.enriched) return;
+  page.content=page.originalContent || ''; page.title=page.originalTitle ?? page.title;page.enriched=false;
+  delete page.additions; delete page.notice; state.contentPolicy = 'strict'; updateCustomWorkspace();
+});
+document.querySelector('#previewContentDraft').addEventListener('click', async () => {
+  const items=state.items.filter(i=>state.selectedItemIds.has(i.id));
+  if (!items.length) { showNotification('请先选择需要生成的内容'); return; }
+  const select=document.querySelector('#draftItemSelect');
+  select.replaceChildren(...items.map(i=>new Option(i.title,i.id)));
+  document.querySelector('#contentDraftDialog').showModal();
+  try { await loadPresetDraft(items[0].id); } catch(error) { document.querySelector('#contentDraftStatus').textContent=error.message; }
+});
+document.querySelector('#draftItemSelect').addEventListener('change', async e => {
+  try { await loadPresetDraft(e.target.value); } catch(error) { document.querySelector('#contentDraftStatus').textContent=error.message; }
+});
 els.closeSettingsButton.addEventListener("click", closeSettings);
 els.providerSelect.addEventListener("change", () => {
   state.config.provider = els.providerSelect.value;
@@ -1670,6 +1805,7 @@ els.providerSelect.addEventListener("change", () => {
   } else {
     els.customModelLabel.style.display = "none";
   }
+  renderRatios(); renderImageSizes(); updateCustomWorkspace(false);
   updateGenerateButtons();
 });
 
@@ -1684,9 +1820,9 @@ document.querySelector('#sourceText').addEventListener('click', () => { state.in
 document.querySelector('#sourceFile').addEventListener('click', () => { state.inputSource = 'file'; updateCustomWorkspace(); });
 document.querySelector('#modeAuto').addEventListener('click', () => setCustomMode('auto'));
 document.querySelector('#modePages').addEventListener('click', () => setCustomMode('pages'));
-document.querySelector('#compactStyleSelect').addEventListener('change', e => { state.selectedStyleId = e.target.value; renderStyles(); updateSelectionCount(); });
-document.querySelector('#seriesModel').addEventListener('change', e => {state.selectedModel=e.target.value;if(!modelSizes(state.selectedModel).includes(state.selectedImageSize))state.selectedImageSize='1K';renderModels();renderImageSizes();updateCustomWorkspace(false);});
-document.querySelector('#seriesRatio').addEventListener('change', e => {state.selectedRatio=e.target.value;renderRatios();updateSelectionCount();});
+document.querySelector('#compactStyleSelect').addEventListener('change', e => { state.styleManuallySelected = true; state.selectedStyleId = e.target.value; renderStyles(); updateSelectionCount(); });
+document.querySelector('#seriesModel').addEventListener('change', e => {state.selectedModel=e.target.value;if(!availableSizes().includes(state.selectedImageSize))state.selectedImageSize='1K';renderModels();renderImageSizes();updateCustomWorkspace(false);});
+document.querySelector('#seriesRatio').addEventListener('change', e => {state.selectedRatio=e.target.value;renderRatios();renderImageSizes();updateCustomWorkspace(false);});
 document.querySelector('#seriesSize').addEventListener('change', e => {state.selectedImageSize=e.target.value;renderImageSizes();updateSelectionCount();});
 document.querySelector('#pageCount').addEventListener('change', e => {
   const count = Number(e.target.value), old = state.pageDrafts.length;

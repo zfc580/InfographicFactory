@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 480 300" role="img" aria-labelledby="title">
+<title id="title">东方淡彩：暖纸、水彩荷塘与端正诗句</title><defs><radialGradient id="wash"><stop stop-color="#78978A" stop-opacity=".36"/><stop offset="1" stop-color="#BCCCD4" stop-opacity="0"/></radialGradient></defs>
+<rect width="480" height="300" rx="16" fill="#F5F0E5"/><ellipse cx="335" cy="225" rx="170" ry="92" fill="url(#wash)"/>
+<path d="M0 255q67-34 127-7t131-5 130-7 92 5v59H0Z" fill="#BCCCD4" opacity=".28"/>
+<g fill="#263D35" font-family="KaiTi, STKaiti, serif"><text x="36" y="60" font-size="38">小池</text><text x="135" y="57" font-size="16">宋 · 杨万里</text><text x="36" y="111" font-size="25">小荷才露尖尖角，</text><text x="36" y="149" font-size="25">早有蜻蜓立上头。</text></g>
+<g stroke="#78978A" stroke-width="1.6" fill="none"><path d="M257 291q21-59 51-95M307 197l6 89M385 290q-17-54-7-104"/></g>
+<path d="M235 248q34-61 74-51 23 5 49 50-45 29-123 1Z" fill="#78978A" opacity=".65"/><path d="M267 244q40-23 78-4" stroke="#567C70" opacity=".5" fill="none"/>
+<path d="M377 185q-25 22-31 45 31-5 31-45Z" fill="#78978A" opacity=".76"/><path d="M377 185q26 21 27 44-22-5-27-44Z" fill="#C69B71" opacity=".5"/>
+<g stroke="#6A7F74" stroke-width="1.5" fill="#BCCCD4" fill-opacity=".3"><path d="M350 181l50-18"/><ellipse cx="367" cy="169" rx="17" ry="5" transform="rotate(15 367 169)"/><ellipse cx="385" cy="163" rx="18" ry="4" transform="rotate(-22 385 163)"/></g>
+<path d="M25 281q70-9 126 0m191-9 105-1" stroke="#78978A" stroke-opacity=".3" fill="none"/>
+</svg>

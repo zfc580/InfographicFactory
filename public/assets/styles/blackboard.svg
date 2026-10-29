@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 480 300" role="img" aria-labelledby="title">
+<title id="title">青绿黑板：深青底、白黄粉笔字与荷花线描</title><rect width="480" height="300" rx="16" fill="#244A40"/><rect x="14" y="14" width="452" height="272" rx="9" stroke="#AED0DC" stroke-opacity=".3" fill="none"/>
+<g font-family="KaiTi, STKaiti, serif"><text x="36" y="63" font-size="37" fill="#E8CF86">小池</text><text x="142" y="58" font-size="16" fill="#AED0DC">宋 · 杨万里</text><text x="36" y="115" font-size="25" fill="#F8F4E8">小荷才露尖尖角，</text><text x="36" y="154" font-size="25" fill="#F8F4E8">早有蜻蜓立上头。</text></g>
+<path d="M36 81h57M36 176h300" stroke="#E8CF86" stroke-width="2" stroke-linecap="round"/>
+<g fill="none" stroke="#F8F4E8" stroke-width="2" stroke-linecap="round"><path d="M265 273q12-42 40-70m0 0-9 53m9-53-49 38m49-38 32 36M235 245q35-52 70-42 25 6 49 41-60 24-119 1Z"/><path d="M382 272q-10-48-2-76m0 0q-24 18-29 41 30-7 29-41Zm0 0q18 14 22 33-18 0-22-33Z"/></g>
+<g fill="none" stroke="#E8CF86" stroke-width="1.8"><path d="M351 195l54-24"/><ellipse cx="369" cy="179" rx="18" ry="5" transform="rotate(20 369 179)"/><ellipse cx="390" cy="171" rx="19" ry="5" transform="rotate(-20 390 171)"/></g>
+<path d="M36 259q47-9 91 0m-76 10h104m218-7h62" stroke="#AED0DC" stroke-opacity=".5" fill="none" stroke-linecap="round"/>
+</svg>
