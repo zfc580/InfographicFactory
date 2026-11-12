@@ -140,6 +140,8 @@ try {
   assert.equal(reserves.filter(Boolean).length,1); await refundPoints(id,100);
   assert.equal((await api("/api/auth/me",{token})).data.quota,140);
   passed("积分并发预留不会超支，退款恢复原余额");
+  try { db?.close(); } catch {}
+  db = null;
   const failureServer = spawn(process.execPath, ["src/server.js"], { cwd:root,
     env:{...process.env,PORT:"5209",NODE_ENV:"development",DEFAULT_PROVIDER:"unsupported",DEFAULT_API_KEY:"test-only",INIT_FREE_QUOTA:"100"},stdio:"ignore" });
   try {

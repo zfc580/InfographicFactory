@@ -16,6 +16,9 @@ async function getDb() {
   await fs.mkdir(localDir, { recursive: true });
 
   dbInstance = new DatabaseSync(dbPath);
+  // Allow brief wait under multi-process / concurrent writers (tests spawn 2 servers; admin + generate overlap).
+  dbInstance.exec("PRAGMA journal_mode = WAL;");
+  dbInstance.exec("PRAGMA busy_timeout = 5000;");
   return dbInstance;
 }
 
@@ -320,4 +323,24 @@ export async function reservePoints(userId, amount) {
 }
 export async function refundPoints(userId, amount) {
   if (amount > 0) await dbRun("UPDATE users SET points=points+? WHERE id=?", [amount, userId]);
+}
+
+const codeChars = "ABCDEFGHJKLMNOPQRSTUVWXYZ23456789";
+function randomInvitationCode() {
+  const part = () => Array.from({ length: 4 }, () => codeChars.charAt(crypto.randomInt(codeChars.length))).join("");
+  return `IF-${part()}-${part()}`;
+}
+
+export async function generateInvitationCodes(count) {
+  const created = [];
+  while (created.length < count) {
+    const code = randomInvitationCode();
+    const exists = await dbGet("SELECT 1 FROM invitation_codes WHERE code = ?", [code]);
+    if (exists) continue;
+    await dbRun("INSERT INTO invitation_codes (code) VALUES (?)", [code]);
+    created.push(code);
+  }
+  const unusedRows = await dbAll("SELECT code FROM invitation_codes WHERE is_used = 0 ORDER BY id ASC");
+  await fs.writeFile(path.join(localDir, "unused_invitation_codes.txt"), unusedRows.map(r => r.code).join("\n"), "utf8");
+  return created;
 }

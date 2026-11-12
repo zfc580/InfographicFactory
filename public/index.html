@@ -5,14 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>图知 · 信息图工作台</title>
     <script src="/theme.js?v=20261029"></script>
-    <link rel="stylesheet" href="/styles.css?v=2.0.1" /><link rel="stylesheet" href="/sage.css?v=2.0.1" /><link rel="stylesheet" href="/assets/icons/style.css?v=2.0.1" /><link rel="stylesheet" href="/content-editor.css?v=2.1.0" /><link rel="stylesheet" href="/workbench.css?v=20261029" />
+    <link rel="stylesheet" href="/styles.css?v=2.0.7" /><link rel="stylesheet" href="/sage.css?v=2.0.1" /><link rel="stylesheet" href="/assets/icons/style.css?v=2.0.1" /><link rel="stylesheet" href="/content-editor.css?v=2.1.0" /><link rel="stylesheet" href="/workbench.css?v=20261029" />
   </head>
   <body>
     <div class="app-shell" data-mobile-tab="content">
       <header class="topbar">
         <div class="brand-block">
+          <a class="back-home-link" href="/" aria-label="返回首页"><span class="back-home-arrow" aria-hidden="true">←</span><span class="back-home-full">返回首页</span><span class="back-home-short">首页</span></a>
+
           <p class="eyebrow">Infographic Factory</p>
-          <h1><i class="ph ph-plant brand-mark" aria-hidden="true"></i>图知 · 信息图工作台</h1>
+          <h1><i class="ph ph-plant brand-mark" aria-hidden="true"></i>图知<span class="brand-full"> · 信息图工作台</span></h1>
           <p class="brand-subtitle">让知识，被一眼读懂。把文字变成值得收藏的图文卡片。</p>
         </div>
         <div class="overview-strip" aria-label="当前工作台概览">
@@ -35,7 +37,7 @@
             <button id="presetContentTab" class="source-tab active" type="button" role="tab" aria-selected="true">预制内容</button>
             <button id="customContentTab" class="source-tab" type="button" role="tab" aria-selected="false">自定义内容</button>
           </div>
-          <span class="source-tabs-hint">选择内容 → 设置风格 → 生成图片</span>
+          <span class="source-tabs-hint">选好内容直接点生成就行</span>
         </div>
       </div>
 
@@ -43,12 +45,13 @@
           <button id="themeToggle" class="secondary-button compact theme-toggle" type="button" aria-label="切换到黑夜模式" aria-pressed="false"><i class="ph ph-moon" aria-hidden="true"></i><span>黑夜</span></button>
           <!-- Auth indicator block -->
           <div id="userProfile" class="user-profile-widget" style="display: inline-flex; align-items: center; gap: 10px; font-size: 13px; margin-right: 8px;">
+            <button id="historyButtonGuest" class="secondary-button compact history-button-guest" type="button">历史记录</button>
             <button id="loginButton" class="secondary-button compact" type="button" style="min-height: 32px; padding: 0 12px; font-size: 12px;">登录 / 注册</button>
             <div id="userInfo" style="display: none; align-items: center; gap: 10px;">
               <span class="user-name-span" id="loggedInUser" style="font-weight: 700; color: var(--text);">加载中</span>
               <span class="user-quota-pill" id="userQuota" style="background: var(--pastel-green); padding: 4px 10px; border-radius: 99px; font-weight: 800; font-size: 11px; color: #047857;">积分: --</span>
               <button id="topupButton" class="secondary-button compact" type="button" style="min-height: 28px; padding: 0 10px; font-size: 11px; margin-right: 4px; background: var(--pastel-yellow); border-color: var(--border); display: none;">充值积分</button>
-              <button id="historyButton" class="secondary-button compact" type="button" style="min-height: 28px; padding: 0 10px; font-size: 11px; margin-right: 4px; background: var(--pastel-blue); border-color: var(--border);">历史记录</button>
+              <button id="historyButton" class="secondary-button compact history-button" type="button">历史记录</button>
               <button id="logoutButton" class="ghost-button compact" type="button" style="min-height: 28px; padding: 0 8px; font-size: 11px;">退出</button>
             </div>
           </div>
@@ -58,6 +61,7 @@
           <button id="generateTopButton" class="primary-button" type="button">开始生成</button>
         </div>
       </header>
+
 
       <main class="workspace">
         <aside id="pageOutline" class="panel page-outline" hidden>
@@ -194,9 +198,9 @@
             </div>
 
             <div class="settings-stack">
-              <label class="compact-setting">AI 生图模型<select id="seriesModel"><option value="gpt-image-2.5-flare">GPT IMAGE 2.5 · 默认 · 10 积分/张（暂定）</option><option value="gpt-image-2">GPT IMAGE 2 · 10 积分/张</option><option value="z-image-turbo">Z Image Turbo</option></select></label>
+              <label class="compact-setting">AI 生图模型<select id="seriesModel"><option value="gpt-image-2.5-flare">GPT IMAGE 2.5 · 默认 · 10 积分/张</option><option value="gpt-image-2">GPT IMAGE 2 · 10 积分/张</option><option value="z-image-turbo">Z Image Turbo</option></select></label>
               <label class="compact-setting">图片比例<select id="seriesRatio"><option value="3:4">3:4（竖版）</option><option value="9:16">9:16（长图）</option><option value="4:3">4:3（横版）</option><option value="16:9">16:9（宽屏）</option><option value="1:1">1:1（方图）</option></select></label>
-              <label class="compact-setting">图片分辨率<select id="seriesSize"><option value="1K">1K · 日常发布</option><option value="2K">2K · 更清晰</option><option value="4K">4K · 精细画面</option></select></label>
+              <label class="compact-setting">图片清晰度<select id="seriesSize"><option value="1K">高清 · 日常发布</option><option value="2K">超清 · 更清楚</option><option value="4K">超清精印 · 精细画面</option></select></label>
               <label class="compact-style-select">视觉风格<select id="compactStyleSelect"></select></label>
               <div id="runSummary" class="run-summary"></div>
               <div id="modelSection" style="display: none;">
@@ -216,9 +220,10 @@
               </div>
 
               <div>
-                <h3 class="setting-title">图片分辨率</h3>
+                <h3 class="setting-title">图片清晰度</h3>
                 <div id="imageSizeGroup" class="resolution-group" role="radiogroup"></div>
               </div>
+              <p class="points-footnote">积分消耗以生成时显示为准</p>
 
 
               <label style="display: none;">
@@ -320,13 +325,39 @@
     </div>
 
     <div id="authModal" class="modal-backdrop" hidden>
-      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="authModalTitle" style="max-width: 400px;">
+      <section class="modal-card auth-modal-card" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
         <div class="modal-heading">
           <div>
             <p class="section-index">认证</p>
             <h2 id="authModalTitle">用户登录</h2>
           </div>
           <button id="closeAuthButton" class="icon-button" type="button" title="关闭" aria-label="关闭">×</button>
+        </div>
+        <p id="authNotice" class="auth-notice" hidden></p>
+
+        <!-- Logged-out generate guide -->
+        <div id="authGuideSection" class="auth-guide" style="display:none;">
+          <p class="auth-guide-kicker">生成后大概是这样</p>
+          <div class="auth-guide-samples" id="authGuideSamples" aria-label="成品样例"></div>
+          <h3 class="auth-guide-title">注册需要邀请码</h3>
+          <p class="auth-guide-body">图知目前小范围试用。加主人微信<span id="guideXhsPhrase">，或在小红书私信一声</span>，就能拿到免费邀请码；注册即送 <span id="guideWelcomePoints">30</span> 积分。</p>
+          <div class="auth-contact-cards">
+            <div class="auth-contact-card">
+              <div class="auth-contact-label">微信</div>
+              <div class="auth-contact-value" id="guideWechatId">zfc580</div>
+              <button type="button" class="secondary-button compact" id="guideCopyWechat">复制微信号</button>
+            </div>
+            <div class="auth-contact-card" id="guideXhsCard">
+              <div class="auth-contact-label">小红书</div>
+              <div class="auth-contact-value" id="guideXhsId">小红书号：待补充</div>
+              <button type="button" class="secondary-button compact" id="guideCopyXhs">复制小红书号</button>
+            </div>
+          </div>
+          <p class="auth-guide-note">拿到邀请码后，回到这里填写即可，刚才选好的内容会保留。</p>
+          <div class="auth-guide-actions">
+            <button type="button" class="primary-button full-width" id="guideGoRegister">去填写注册信息</button>
+            <button type="button" class="ghost-button full-width" id="guideGoLogin">已有账号？去登录</button>
+          </div>
         </div>
         
         <!-- Login Form -->
@@ -351,30 +382,38 @@
           <label>
             <span>用户名</span>
             <input id="registerUsername" type="text" placeholder="3—20位字母、数字或下划线" autocomplete="username" />
+            <small id="registerUsernameHint" class="field-hint" aria-live="polite"></small>
           </label>
           <label>
             <span>密码</span>
-            <input id="registerPassword" type="password" placeholder="15—128个字符，推荐使用长句" autocomplete="new-password" />
+            <input id="registerPassword" type="password" placeholder="至少8个字符" autocomplete="new-password" minlength="8" maxlength="128" />
+            <small id="registerPasswordHint" class="field-hint" aria-live="polite">至少 8 个字符</small>
           </label>
           <label>
             <span>确认密码</span>
             <input id="registerPasswordConfirm" type="password" placeholder="再次输入密码" autocomplete="new-password" />
+            <small id="registerConfirmHint" class="field-hint" aria-live="polite"></small>
           </label>
           <label>
-            <span>一次性邀请码 · 注册赠送100积分</span>
-            <input id="registerCode" type="text" placeholder="输入系统注册验证码" />
+            <span>一次性邀请码 · 注册赠送<span id="welcomePointsText">30</span>积分</span>
+            <input id="registerCode" type="text" placeholder="输入邀请码，如 IF-XXXX-XXXX" />
             <div class="wechat-helper-card">
               <div class="wechat-qr-wrapper">
                 <img src="/wechat-qr.jpg" alt="微信二维码" class="wechat-qr-img" />
               </div>
               <div class="wechat-info-wrapper">
-                <p class="wechat-info-title">💬 获取验证码</p>
-                <p class="wechat-info-desc">扫码或添加微信号索要免费注册码：</p>
+                <p class="wechat-info-title">💬 获取邀请码</p>
+                <p class="wechat-info-desc">邀请码请在小红书私信或加微信领取，免费：</p>
                 <div class="wechat-id-row">
                   <span class="wechat-id-text" id="wechatIdVal">zfc580</span>
                   <button type="button" class="wechat-copy-btn" id="wechatCopyBtn">复制微信号</button>
                 </div>
               </div>
+            </div>
+            <div class="xhs-helper-card" id="registerXhsHelper">
+              <p class="wechat-info-title">也可以在小红书私信索要</p>
+              <p class="wechat-info-desc">打开小红书，搜索或打开：<span id="registerXhsId">小红书号：待补充</span>，私信「邀请码」即可。</p>
+              <button type="button" class="secondary-button compact" id="registerCopyXhs">复制小红书号</button>
             </div>
           </label>
           <p class="custom-hint">无需手机号或邮箱。请妥善保存账号和密码；当前不提供自动找回。</p>
@@ -493,6 +532,6 @@
       <div id="contentDraftFields"></div>
       <button id="saveContentDraft" type="button" class="primary-button">保存文案</button>
     </dialog>
-    <script src="/app.js?v=20261029.2" type="module"></script>
+    <script src="/app.js?v=2.0.6" type="module"></script>
   </body>
 </html>

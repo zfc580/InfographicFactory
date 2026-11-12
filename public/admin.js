@@ -18,7 +18,7 @@ async function refresh() {
   const unused = data.codes.filter(c => !c.is_used), used = data.codes.filter(c => c.is_used);
   $("codeCount").textContent = `${unused.length} 个可用 / ${used.length} 个已使用`;
   $("unusedCodes").innerHTML = unused.map(c => `<button class="code-button" data-code="${escape(c.code)}"><code>${escape(c.code)}</code><span>复制</span></button>`).join("");
-  $("usedCodes").innerHTML = `<table><thead><tr><th>邀请码</th><th>账号</th><th>使用时间</th></tr></thead><tbody>${used.map(c => `<tr><td>${escape(c.code)}</td><td>${escape(c.username)}</td><td>${escape(date(c.used_at))}</td></tr>`).join("")}</tbody></table>`;
+  $("usedCodes").innerHTML = `<table><thead><tr><th>邀请码</th><th>使用账号</th><th>使用时间</th></tr></thead><tbody>${used.length ? "" : '<tr><td colspan="3">还没有邀请码被使用</td></tr>'}${used.map(c => `<tr><td>${escape(c.code)}</td><td>${escape(c.username)}</td><td>${escape(date(c.used_at))}</td></tr>`).join("")}</tbody></table>`;
   $("adjustmentRows").innerHTML = data.adjustments.map(a => `<tr><td>${escape(a.username)}</td><td>+${a.amount}</td><td>${escape(a.reason)}</td><td>${escape(date(a.created_at))}</td></tr>`).join("") || '<tr><td colspan="4">暂无调整记录</td></tr>';
 }
 $("adminLogin").addEventListener("submit", async e => {
@@ -28,6 +28,14 @@ $("adminLogin").addEventListener("submit", async e => {
 });
 $("refreshAdmin").onclick = () => refresh().catch(e => $("adminMessage").textContent = e.message);
 $("userSearch").oninput = renderUsers;
+$("generateCodes").onclick = async () => {
+  const count = Number($("newCodeCount").value);
+  if (!Number.isSafeInteger(count) || count < 1 || count > 200) { $("adminMessage").textContent = "每次可生成1—200个邀请码。"; return; }
+  $("generateCodes").disabled = true;
+  try { const { codes } = await api("/api/admin/invitation-codes", { method:"POST", body:JSON.stringify({ count }) }); $("adminMessage").textContent = `已生成 ${codes.length} 个新邀请码。`; await refresh(); }
+  catch (err) { $("adminMessage").textContent = err.message; }
+  finally { $("generateCodes").disabled = false; }
+};
 $("unusedCodes").onclick = async e => {
   const button = e.target.closest("[data-code]"); if (!button) return;
   try { await navigator.clipboard.writeText(button.dataset.code); button.querySelector("span").textContent = "已复制"; }

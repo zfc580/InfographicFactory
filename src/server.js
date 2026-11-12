@@ -19,7 +19,7 @@ import { contentLength, contentPolicies } from "../public/content-policy.js";
 import { imageSizes, ratios, stylePacks, resolveStyleId } from "./styles.js";
 import { initDatabase, getUserById, getUserByName, createUser, deductUserQuota, logGeneration, getUserCustomItems, updateUserCustomItems, dbAll, getUnusedCode, useCode, createPaymentOrder, getOrderByNo, fulfillOrder } from "./db.js";
 import { hashPassword, comparePassword, generateAccessToken, authenticateToken } from "./auth.js";
-import { registerWithCode, adjustPoints, reservePoints, refundPoints } from "./db.js";
+import { registerWithCode, adjustPoints, reservePoints, refundPoints, generateInvitationCodes } from "./db.js";
 import { localDir as dataDir, testMode, defaultModel, welcomePoints } from "./runtime.js";
 import { optionalAuth } from "./auth.js";
 import { rateLimit, requireAdmin, imageSignature, safeEqual } from "./security.js";
@@ -74,6 +74,10 @@ app.use("/api", (_req, res, next) => { res.set("Cache-Control", "no-store"); nex
 const port = Number(process.env.PORT || 5173);
 
 app.use(express.json({ limit: "2mb" }));
+// "/" = 展示页（landing.html），"/create" = 原生成页（index.html，逻辑不变）
+const noStoreHtml = res => res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+app.get("/", (_req, res) => { noStoreHtml(res); res.sendFile(path.join(publicDir, "landing.html")); });
+app.get(["/create", "/create/"], (_req, res) => { noStoreHtml(res); res.sendFile(path.join(publicDir, "index.html")); });
 app.use(express.static(publicDir, {
   etag: true,
   setHeaders: (res, filePath) => {
@@ -758,6 +762,7 @@ app.get("/api/config", async (_req, res) => {
     provider: config.provider, 
     hasApiKey: Boolean(config.apiKey), 
     model: config.model,
+    welcomePoints,
     defaultOutputDir: defaultOutputDir 
   };
   if (testMode) {
@@ -804,8 +809,8 @@ app.post("/api/auth/register", authLimit, async (req, res) => {
     if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
       return res.status(400).json({ error: "用户名须为3—20位字母、数字或下划线。" });
     }
-    if (Array.from(password).length < 15 || Array.from(password).length > 128) {
-      return res.status(400).json({ error: "密码需15—128个字符，建议使用容易记住的长句。" });
+    if (Array.from(password).length < 8 || Array.from(password).length > 128) {
+      return res.status(400).json({ error: "密码需要8—128个字符。" });
     }
 
     const existingUser = await getUserByName(username);
@@ -1014,6 +1019,12 @@ app.get("/api/admin/overview", async (_req, res) => {
   const codes = await dbAll("SELECT ic.code, ic.is_used, ic.used_at, u.username FROM invitation_codes ic LEFT JOIN users u ON ic.used_by=u.id ORDER BY ic.is_used, ic.id");
   const adjustments = await dbAll("SELECT a.*, u.username FROM point_adjustments a JOIN users u ON a.user_id=u.id ORDER BY a.id DESC LIMIT 100");
   res.json({ users, codes, adjustments });
+});
+app.post("/api/admin/invitation-codes", async (req, res) => {
+  const count = Number(req.body?.count ?? 20);
+  if (!Number.isSafeInteger(count) || count < 1 || count > 200) return res.status(400).json({ error: "每次可生成1—200个邀请码。" });
+  try { res.json({ codes: await generateInvitationCodes(count) }); }
+  catch (e) { res.status(500).json({ error: `生成邀请码失败：${e.message}` }); }
 });
 app.post("/api/admin/users/:id/points", async (req, res) => {
   const id = Number(req.params.id), amount = req.body.amount;

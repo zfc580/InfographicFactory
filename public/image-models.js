@@ -1,9 +1,9 @@
 // Shared by browser estimates and server-side billing. See docs/2026-09-gpt-image-2.5.md.
 export const defaultModel = "gpt-image-2.5-flare";
 export const imageModels = [
-  { value: defaultModel, label: "GPT IMAGE 2.5 · 默认", description: "Flare · 10 积分 / 张（暂定）", sizes: ["1K", "2K", "4K"], points: 10 },
+  { value: defaultModel, label: "GPT IMAGE 2.5 · 默认", description: "Flare · 10 积分 / 张", sizes: ["1K", "2K", "4K"], points: 10 },
   { value: "gpt-image-2", label: "GPT IMAGE 2", description: "图文表达 · 10 积分 / 张", sizes: ["1K", "2K", "4K"], points: 10 },
-  { value: "z-image-turbo", label: "Z Image Turbo", description: "快速探索 · 512 / 1K · 1—2 积分 / 张", sizes: ["512", "1K"], points: 2 }
+  { value: "z-image-turbo", label: "Z Image Turbo", description: "快速探索 · 标清 / 高清 · 1—2 积分 / 张", sizes: ["512", "1K"], points: 2 }
 ];
 export function modelSizes(model) {
   return imageModels.find(entry => entry.value === model)?.sizes || [];

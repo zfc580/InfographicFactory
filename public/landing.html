@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>图知 · 信息图工作台</title>
+    <script src="/theme.js?v=20261029"></script>
+    <link rel="stylesheet" href="/assets/icons/style.css?v=2.0.1" />
+    <link rel="stylesheet" href="/landing.css?v=1.3.0" />
+  </head>
+  <body class="lp-body">
+    <header class="lp-topbar">
+      <a class="lp-brand" href="/" aria-label="图知 · 信息图工作台">
+        <i class="ph ph-plant lp-brand-mark" aria-hidden="true"></i>图知<span class="lp-brand-full"> · 信息图工作台</span>
+      </a>
+      <nav class="lp-top-actions" aria-label="账号">
+        <button id="themeToggle" class="lp-icon-btn" type="button" aria-label="切换到黑夜模式" aria-pressed="false"><i class="ph ph-moon" aria-hidden="true"></i><span>黑夜</span></button>
+        <a id="lpHistory" class="lp-text-btn lp-history" href="/create?open=history">历史记录</a>
+        <span id="lpGuest" class="lp-auth-group">
+          <a class="lp-text-btn" href="/create?auth=login">登录</a>
+          <a class="lp-solid-btn" href="/create?auth=register">注册</a>
+        </span>
+        <span id="lpUser" class="lp-auth-group" hidden>
+          <span id="lpUserName" class="lp-user-name"></span>
+        </span>
+      </nav>
+    </header>
+
+    <main class="lp-main">
+      <section class="lp-hero" aria-labelledby="lpTitle">
+        <h1 id="lpTitle">一键生成学习知识图</h1>
+        <p class="lp-sub">古诗、数学知识点，几秒变成可收藏的图</p>
+        <a id="lpHeroCta" class="lp-cta lp-cta-hero" href="/create" data-cta><span class="lp-cta-text">马上免费生成</span><span class="lp-cta-arrow" aria-hidden="true">→</span></a>
+      </section>
+
+      <section class="lp-gallery" aria-label="成品样例">
+        <ul class="lp-grid">
+          <li><a class="lp-card" href="/create"><img src="/samples/landing-poem_scene_illustration.jpg" width="880" height="1184" alt="静夜思 · 诗意插画图" /><span class="lp-caption">静夜思 · 诗意插画图</span></a></li>
+          <li><a class="lp-card" href="/create"><img src="/samples/landing-poem_recite_checkin.jpg" width="880" height="1184" alt="静夜思 · 背诵自测图" loading="lazy" /><span class="lp-caption">静夜思 · 背诵自测图</span></a></li>
+          <li><a class="lp-card" href="/create"><img src="/samples/landing-poem_review_card.jpg" width="880" height="1184" alt="静夜思 · 收藏复习图" loading="lazy" /><span class="lp-caption">静夜思 · 收藏复习图</span></a></li>
+        </ul>
+      </section>
+
+      <footer class="lp-footer">领取邀请码：加管理员微信 <strong id="lpWechatId">zfc580</strong></footer>
+    </main>
+
+    <!-- 手机（<768px）：首屏按钮滚出视口后才淡入这条底部固定按钮；桌面不显示。任何时候同屏只有一个按钮。 -->
+    <div id="lpFloatBar" class="lp-float-bar is-hidden" aria-hidden="true">
+      <a class="lp-cta" href="/create" data-cta tabindex="-1"><span class="lp-cta-text">马上免费生成</span><span class="lp-cta-arrow" aria-hidden="true">→</span></a>
+    </div>
+    <script src="/landing.js?v=1.3.0"></script>
+  </body>
+</html>

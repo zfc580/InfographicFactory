@@ -46,8 +46,8 @@ export const stylePacks = [
 export function resolveStyleId(id) { return id === 'exercise_book' ? 'xiaohongshu_cover' : id; }
 export const ratios = ['3:4','9:16','4:3','16:9','1:1'];
 export const imageSizes = [
-  {value:'512',label:'512',description:'低成本预览，密集文字建议选择更高分辨率'},
-  {value:'1K',label:'1K',description:'适合日常使用，文字较多时可选2K'},
-  {value:'2K',label:'2K',description:'适合原文、讲解和自测同图呈现'},
-  {value:'4K',label:'4K',description:'适合长诗文或细节较多的正式输出'}
+  {value:'512',label:'标清',description:'预览够用，省积分'},
+  {value:'1K',label:'高清',description:'日常发布，推荐'},
+  {value:'2K',label:'超清',description:'文字多、要更清楚'},
+  {value:'4K',label:'超清精印',description:'长文或精细画面'}
 ];

@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>账号与邀请码 · 图知工作台</title><link rel="stylesheet" href="/styles.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>账号与邀请码 · 图知工作台</title><link rel="stylesheet" href="/styles.css?v=2.0.2"></head>
 <body class="admin-page">
   <main class="admin-shell">
-    <header class="topbar"><div class="brand-block"><p class="eyebrow">INFOGRAPHIC FACTORY / ADMIN</p><h1>账号与邀请码</h1><p class="brand-subtitle">管理邀请名额，为创作者补充积分。</p></div><a href="/" class="secondary-button">返回工作台</a></header>
+    <header class="topbar"><div class="brand-block"><p class="eyebrow">INFOGRAPHIC FACTORY / ADMIN</p><h1>账号与邀请码</h1><p class="brand-subtitle">管理邀请名额，为创作者补充积分。</p></div><a href="/create" class="secondary-button">返回工作台</a></header>
     <section id="adminGate" class="panel admin-gate"><h2>进入管理工作台</h2><p class="muted">使用独立管理密钥验证身份。密钥仅在本页内存中使用，关闭页面即清除。</p><form id="adminLogin"><label>管理密钥<input id="adminToken" type="password" required autocomplete="off" placeholder="输入管理员专属密钥"></label><button class="primary-button">验证并进入</button></form></section>
     <p id="adminMessage" role="status" aria-live="polite"></p>
     <div id="adminContent" hidden>
       <section class="panel"><div class="panel-heading"><div><p class="section-index">01</p><h2>注册账号</h2></div><button id="refreshAdmin" class="secondary-button">刷新数据</button></div><p class="muted">加分后立即生效。用户的工作台会自动更新余额。</p><label class="admin-search">查找账号<input id="userSearch" type="search" placeholder="搜索用户名"></label><div class="table-scroll"><table><thead><tr><th>账号</th><th>当前积分</th><th>注册时间</th><th>操作</th></tr></thead><tbody id="userRows"></tbody></table></div></section>
-      <section class="panel"><div class="panel-heading"><div><p class="section-index">02</p><h2>一次性邀请码</h2></div><span id="codeCount" class="counter"></span></div><p class="muted">一个邀请码限注册一个账号，请定向分发。</p><div id="unusedCodes" class="code-grid"></div><details><summary>查看已使用邀请码</summary><div id="usedCodes" class="table-scroll"></div></details></section>
+      <section class="panel"><div class="panel-heading"><div><p class="section-index">02</p><h2>一次性邀请码</h2></div><div class="admin-code-actions"><span id="codeCount" class="counter"></span><label class="admin-inline">数量<input id="newCodeCount" type="number" min="1" max="200" step="1" value="20"></label><button id="generateCodes" class="primary-button compact">生成一批新码</button></div></div><p class="muted">一个邀请码限注册一个账号，请定向分发。</p><div id="unusedCodes" class="code-grid"></div><details open><summary>已使用邀请码（谁用了哪个码）</summary><div id="usedCodes" class="table-scroll"></div></details></section>
       <section class="panel"><h2>最近积分调整</h2><div class="table-scroll"><table><thead><tr><th>账号</th><th>增加积分</th><th>备注</th><th>时间</th></tr></thead><tbody id="adjustmentRows"></tbody></table></div></section>
     </div>
   </main>

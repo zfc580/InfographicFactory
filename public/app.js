@@ -200,6 +200,112 @@ function parseDbDate(dateStr) {
   return new Date(dateStr);
 }
 
+
+/** Boss fills this later — one obvious placeholder for Xiaohongshu contact. */
+// 老板补上小红书号后填在这里（例如 "小红书号：12345678"）；留空时引导弹窗和注册页都会隐藏小红书入口。
+const XHS_PLACEHOLDER = "";
+const WECHAT_ID = "zfc580";
+
+/** Homepage + auth-guide sample strip. Order: scene, recite, explain, review, then math 4. */
+const SAMPLE_GALLERY_ITEMS = [
+  { file: "p-poem_scene_illustration.jpg", planId: "poem_scene_illustration", topic: "poem", topicLabel: "古诗", subject: "静夜思" },
+  { file: "p-poem_recite_checkin.jpg", planId: "poem_recite_checkin", topic: "poem", topicLabel: "古诗", subject: "静夜思" },
+  { file: "p-poem_explain_card.jpg", planId: "poem_explain_card", topic: "poem", topicLabel: "古诗", subject: "静夜思" },
+  { file: "p-poem_review_card.jpg", planId: "poem_review_card", topic: "poem", topicLabel: "古诗", subject: "静夜思" },
+  { file: "m-knowledge_flash_card.jpg", planId: "knowledge_flash_card", topic: "math", topicLabel: "数学", subject: "凑十法" },
+  { file: "m-knowledge_example_explain.jpg", planId: "knowledge_example_explain", topic: "math", topicLabel: "数学", subject: "凑十法" },
+  { file: "m-knowledge_daily_practice.jpg", planId: "knowledge_daily_practice", topic: "math", topicLabel: "数学", subject: "凑十法" },
+  { file: "m-knowledge_visual_explain.jpg", planId: "knowledge_visual_explain", topic: "math", topicLabel: "数学", subject: "凑十法" }
+];
+
+const SAMPLE_PLAN_NAMES = {
+  poem_scene_illustration: "诗意插画图",
+  poem_recite_checkin: "背诵自测图",
+  poem_explain_card: "注释译文讲解图",
+  poem_review_card: "收藏复习图",
+  knowledge_flash_card: "知识速记图",
+  knowledge_example_explain: "例题讲解图",
+  knowledge_daily_practice: "随堂自测图",
+  knowledge_visual_explain: "知识图解图"
+};
+
+function sampleCaption(item) {
+  const planName = SAMPLE_PLAN_NAMES[item.planId] || item.planId;
+  return `${item.subject} · ${planName}`;
+}
+
+function sampleSrc(item) {
+  return `/samples/${item.file}`;
+}
+
+function buildSampleCard(item, { compact = false } = {}) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "sample-card";
+  btn.dataset.topic = item.topic;
+  btn.dataset.planId = item.planId;
+  btn.setAttribute("role", "listitem");
+  btn.setAttribute("aria-label", sampleCaption(item));
+  const img = document.createElement("img");
+  img.src = sampleSrc(item);
+  img.alt = sampleCaption(item);
+  img.width = compact ? 72 : 120;
+  img.height = compact ? 96 : 160;
+  img.loading = "lazy";
+  img.onerror = () => {
+    btn.classList.add("is-placeholder");
+    img.removeAttribute("src");
+  };
+  btn.append(img);
+  if (!compact) {
+    const caption = document.createElement("span");
+    caption.className = "sample-caption";
+    caption.textContent = sampleCaption(item);
+    btn.append(caption);
+  }
+  btn.addEventListener("click", () => showImagePreview(sampleSrc(item), sampleCaption(item)));
+  return btn;
+}
+
+function renderAuthGuideSamples() {
+  const wrap = document.getElementById("authGuideSamples");
+  if (!wrap) return;
+  wrap.innerHTML = "";
+  // Show all 8; scrollable. Spec allows at least 4.
+  for (const item of SAMPLE_GALLERY_ITEMS) {
+    wrap.append(buildSampleCard(item, { compact: true }));
+  }
+}
+
+function applyXhsPlaceholders() {
+  for (const id of ["guideXhsId", "registerXhsId"]) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = XHS_PLACEHOLDER;
+  }
+  for (const id of ["guideXhsCard", "registerXhsHelper", "guideXhsPhrase"]) {
+    const el = document.getElementById(id);
+    if (el) el.hidden = !XHS_PLACEHOLDER;
+  }
+  const wechatEls = ["guideWechatId", "wechatIdVal"];
+  for (const id of wechatEls) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = WECHAT_ID;
+  }
+}
+
+function copyText(value, okMsg) {
+  const text = String(value || "").trim();
+  if (!text) return;
+  const done = () => showNotification(okMsg);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => {
+      showNotification("复制失败，请手动选择复制。");
+    });
+  } else {
+    showNotification("复制失败，请手动选择复制。");
+  }
+}
+
 const state = {
   contentPacks: [],
   generationPlans: [],
@@ -232,7 +338,8 @@ const state = {
   autoModules: [],
   selectedCustomModuleIds: new Set(),
   models: [],
-  selectedModel: defaultModel
+  selectedModel: defaultModel,
+  pendingGenerateAfterAuth: false
 };
 
 const els = {
@@ -688,6 +795,7 @@ function renderImageSizes() {
     button.className = `resolution-button ${size.value === state.selectedImageSize ? "active" : ""}`;
     const description = state.config.provider === 'yunwu' ? '兼容模式 · 1024×1024 方图' : state.selectedModel === 'z-image-turbo' ? zImageDimensions(state.selectedRatio, size.value).replace('x','×') + ' 像素' : size.description;
     button.innerHTML = `${escapeHtml(size.label)}<span>${escapeHtml(description)}</span>`;
+    button.title = size.value;
     button.setAttribute("role", "radio");
     button.setAttribute("aria-checked", String(size.value === state.selectedImageSize));
     button.addEventListener("click", () => {
@@ -944,6 +1052,12 @@ function updateGenerateButtons() {
   } else {
     els.generateHint.textContent = `还需要：${missing.join("、")}`;
   }
+
+  if (els.generateButton && !state.isGenerating) {
+    els.generateButton.classList.remove("is-loading");
+    els.generateButton.removeAttribute("aria-busy");
+    els.generateButton.textContent = "开始生成";
+  }
   
   updateSeriesActions();
   els.generateButton.title = enabled ? "" : missing.join("、");
@@ -1029,9 +1143,9 @@ function setSelection(items) {
 async function generate(onlyPageId = null) {
   if (typeof onlyPageId !== "string") onlyPageId = null;
   if (!localStorage.getItem("token")) {
-    showAuthModal();
-    logMessage("请先登录账户再开始批量生成项目图片。");
-    showNotification("请先登录账户");
+    state.pendingGenerateAfterAuth = true;
+    showAuthModal("guide");
+    logMessage("注册后即可生成，内容已为你留好。");
     return;
   }
   if (onlyPageId) state.selectedCustomModuleIds = new Set([onlyPageId]);
@@ -1047,6 +1161,11 @@ async function generate(onlyPageId = null) {
   if (state.activeSourceTab !== "custom") state.generatedOutputs = [];
   renderPreview();
   els.previewStatus.textContent = "生成中";
+  if (els.generateButton) {
+    els.generateButton.classList.add("is-loading");
+    els.generateButton.setAttribute("aria-busy", "true");
+    els.generateButton.textContent = "生成中…";
+  }
   updateGenerateButtons();
   const itemIds = state.activeSourceTab === "custom"
     ? Array.from(state.selectedCustomModuleIds)
@@ -1323,27 +1442,60 @@ async function syncCustomItemsToServer() {
 
 // --- Auth Subsystem ---
 
-function showAuthModal() {
+function showAuthModal(mode = "login", notice = "") {
+  // Accept showAuthModal("login") or showAuthModal({ mode: "guide", notice: "..." })
+  let options = mode;
+  if (typeof mode === "string") {
+    options = { mode, notice };
+  } else if (!mode || typeof mode !== "object") {
+    options = { mode: "login", notice: "" };
+  }
+  const view = options.mode || "login";
+  const noticeText = options.notice || "";
+
   const modal = document.getElementById("authModal");
   if (modal) modal.hidden = false;
-  
   const loginSec = document.getElementById("loginFormSection");
   const regSec = document.getElementById("registerFormSection");
-  if (loginSec) loginSec.style.display = "block";
-  if (regSec) regSec.style.display = "none";
-  
+  const guideSec = document.getElementById("authGuideSection");
+  const showGuide = view === "guide";
+  const showRegister = view === "register";
+  const showLogin = !showGuide && !showRegister;
+
+  if (guideSec) guideSec.style.display = showGuide ? "block" : "none";
+  if (loginSec) loginSec.style.display = showLogin ? "block" : "none";
+  if (regSec) regSec.style.display = showRegister ? "block" : "none";
+
   const title = document.getElementById("authModalTitle");
-  if (title) title.textContent = "用户登录";
-  
+  if (title) {
+    title.textContent = showGuide ? "先看看能做出什么" : (showRegister ? "注册账号" : "登录");
+  }
+  const noticeEl = document.getElementById("authNotice");
+  if (noticeEl) {
+    noticeEl.textContent = noticeText;
+    noticeEl.hidden = !noticeText;
+  }
+
+  if (showGuide) {
+    renderAuthGuideSamples();
+    applyXhsPlaceholders();
+    const guidePts = document.getElementById("guideWelcomePoints");
+    if (guidePts && Number.isSafeInteger(state.config?.welcomePoints)) {
+      guidePts.textContent = state.config.welcomePoints;
+    }
+  }
+
   const loginErr = document.getElementById("loginError");
   const regErr = document.getElementById("registerError");
   if (loginErr) loginErr.style.display = "none";
   if (regErr) regErr.style.display = "none";
 }
 
-function hideAuthModal() {
+function hideAuthModal(opts = {}) {
   const modal = document.getElementById("authModal");
   if (modal) modal.hidden = true;
+  // Closing without successful auth clears pending auto-generate (avoid surprise billing).
+  if (!opts.keepPending) state.pendingGenerateAfterAuth = false;
 }
 
 function updateAuthUI() {
@@ -1357,14 +1509,17 @@ function updateAuthUI() {
   const loggedInUserSpan = document.getElementById("loggedInUser");
   const userQuotaSpan = document.getElementById("userQuota");
 
+  const guestHistoryBtn = document.getElementById("historyButtonGuest");
   if (token) {
     if (loginBtn) loginBtn.style.display = "none";
     if (userInfoDiv) userInfoDiv.style.display = "inline-flex";
     if (loggedInUserSpan) loggedInUserSpan.textContent = username;
     if (userQuotaSpan) userQuotaSpan.textContent = `积分: ${quota ?? "--"} 分`;
+    if (guestHistoryBtn) guestHistoryBtn.style.display = "none";
   } else {
     if (loginBtn) loginBtn.style.display = "inline-flex";
     if (userInfoDiv) userInfoDiv.style.display = "none";
+    if (guestHistoryBtn) guestHistoryBtn.style.display = "inline-flex";
   }
   if (changedOwner && state.activeSourceTab === 'custom' && state.styles.length) {updateCustomWorkspace();renderPreview();}
   updateGenerateButtons();
@@ -1391,12 +1546,44 @@ async function refreshUserProfile() {
 function setupAuthEvents() {
   const loginBtn = document.getElementById("loginButton");
   if (loginBtn) {
-    loginBtn.addEventListener("click", showAuthModal);
+    loginBtn.addEventListener("click", () => showAuthModal("login"));
+  }
+
+  const guestHistoryBtn = document.getElementById("historyButtonGuest");
+  if (guestHistoryBtn) {
+    guestHistoryBtn.addEventListener("click", () => {
+      showAuthModal("login", "登录后可查看你的生成历史");
+    });
   }
 
   const closeAuthBtn = document.getElementById("closeAuthButton");
   if (closeAuthBtn) {
-    closeAuthBtn.addEventListener("click", hideAuthModal);
+    closeAuthBtn.addEventListener("click", () => hideAuthModal());
+  }
+
+  const guideGoRegister = document.getElementById("guideGoRegister");
+  if (guideGoRegister) {
+    guideGoRegister.addEventListener("click", () => {
+      showAuthModal("register");
+    });
+  }
+  const guideGoLogin = document.getElementById("guideGoLogin");
+  if (guideGoLogin) {
+    guideGoLogin.addEventListener("click", () => {
+      showAuthModal("login");
+    });
+  }
+  const guideCopyWechat = document.getElementById("guideCopyWechat");
+  if (guideCopyWechat) {
+    guideCopyWechat.addEventListener("click", () => copyText(WECHAT_ID, "已复制微信号"));
+  }
+  const guideCopyXhs = document.getElementById("guideCopyXhs");
+  if (guideCopyXhs) {
+    guideCopyXhs.addEventListener("click", () => copyText(XHS_PLACEHOLDER, "已复制小红书号"));
+  }
+  const registerCopyXhs = document.getElementById("registerCopyXhs");
+  if (registerCopyXhs) {
+    registerCopyXhs.addEventListener("click", () => copyText(XHS_PLACEHOLDER, "已复制小红书号"));
   }
 
   const logoutBtn = document.getElementById("logoutButton");
@@ -1419,10 +1606,7 @@ function setupAuthEvents() {
   if (switchRegisterLink) {
     switchRegisterLink.addEventListener("click", (e) => {
       e.preventDefault();
-      document.getElementById("loginFormSection").style.display = "none";
-      document.getElementById("registerFormSection").style.display = "block";
-      document.getElementById("authModalTitle").textContent = "注册账号";
-      document.getElementById("registerError").style.display = "none";
+      showAuthModal("register");
     });
   }
 
@@ -1430,10 +1614,7 @@ function setupAuthEvents() {
   if (switchLoginLink) {
     switchLoginLink.addEventListener("click", (e) => {
       e.preventDefault();
-      document.getElementById("loginFormSection").style.display = "block";
-      document.getElementById("registerFormSection").style.display = "none";
-      document.getElementById("authModalTitle").textContent = "用户登录";
-      document.getElementById("loginError").style.display = "none";
+      showAuthModal("login");
     });
   }
 
@@ -1461,7 +1642,8 @@ function setupAuthEvents() {
         localStorage.setItem("username", res.username);
         localStorage.setItem("quota", res.quota);
         updateAuthUI();
-        hideAuthModal();
+        const shouldGenerate = state.pendingGenerateAfterAuth;
+        hideAuthModal({ keepPending: shouldGenerate });
         showNotification("登录成功！");
         document.getElementById("loginUsername").value = "";
         document.getElementById("loginPassword").value = "";
@@ -1470,12 +1652,38 @@ function setupAuthEvents() {
         const catalogData = await getJson("/api/content-packs");
         state.contentPacks = catalogData.contentPacks || [];
         renderContentPackSelect();
+        updateSelectionCount();
+        updateGenerateButtons();
+        if (shouldGenerate) {
+          state.pendingGenerateAfterAuth = false;
+          generate();
+        }
       } catch (err) {
         errDiv.textContent = err.message || "登录失败";
         errDiv.style.display = "block";
       }
     });
   }
+
+  // Live register field hints
+  const setHint = (id, text, ok) => { const el = document.getElementById(id); if (!el) return; el.textContent = text; el.classList.toggle("ok", ok === true); el.classList.toggle("bad", ok === false); };
+  const checkRegisterFields = () => {
+    const u = document.getElementById("registerUsername")?.value.trim() || "";
+    const p = document.getElementById("registerPassword")?.value || "";
+    const pc = document.getElementById("registerPasswordConfirm")?.value || "";
+    if (!u) setHint("registerUsernameHint", "", null);
+    else if (/^[a-zA-Z0-9_]{3,20}$/.test(u)) setHint("registerUsernameHint", "✓ 用户名可用格式", true);
+    else setHint("registerUsernameHint", "用户名需 3—20 位字母、数字或下划线", false);
+    const len = Array.from(p).length;
+    if (!len) setHint("registerPasswordHint", "至少 8 个字符", null);
+    else if (len < 8) setHint("registerPasswordHint", `还差 ${8 - len} 个字符`, false);
+    else if (len > 128) setHint("registerPasswordHint", "密码不能超过 128 个字符", false);
+    else setHint("registerPasswordHint", "✓ 密码长度符合要求", true);
+    if (!pc) setHint("registerConfirmHint", "", null);
+    else if (pc === p) setHint("registerConfirmHint", "✓ 两次输入一致", true);
+    else setHint("registerConfirmHint", "两次输入的密码不一致", false);
+  };
+  ["registerUsername", "registerPassword", "registerPasswordConfirm"].forEach(id => document.getElementById(id)?.addEventListener("input", checkRegisterFields));
 
   // Register handler
   const submitRegisterBtn = document.getElementById("submitRegisterButton");
@@ -1488,6 +1696,16 @@ function setupAuthEvents() {
 
       if (!u || !p) {
         errDiv.textContent = "用户名和密码不能为空";
+        errDiv.style.display = "block";
+        return;
+      }
+      if (!/^[a-zA-Z0-9_]{3,20}$/.test(u)) {
+        errDiv.textContent = "用户名需 3—20 位字母、数字或下划线";
+        errDiv.style.display = "block";
+        return;
+      }
+      if (Array.from(p).length < 8 || Array.from(p).length > 128) {
+        errDiv.textContent = "密码需要 8—128 个字符";
         errDiv.style.display = "block";
         return;
       }
@@ -1510,12 +1728,19 @@ function setupAuthEvents() {
         localStorage.setItem("username", res.username);
         localStorage.setItem("quota", res.quota);
         updateAuthUI();
-        hideAuthModal();
-        showNotification("注册成功！100积分已到账。");
+        const shouldGenerate = state.pendingGenerateAfterAuth;
+        hideAuthModal({ keepPending: shouldGenerate });
+        showNotification(`注册成功！${state.config?.welcomePoints ?? res.quota}积分已到账。`);
         document.getElementById("registerUsername").value = "";
         document.getElementById("registerPassword").value = "";
         document.getElementById("registerPasswordConfirm").value = "";
         if (codeInput) codeInput.value = "";
+        updateSelectionCount();
+        updateGenerateButtons();
+        if (shouldGenerate) {
+          state.pendingGenerateAfterAuth = false;
+          generate();
+        }
       } catch (err) {
         errDiv.textContent = err.message || "注册失败";
         errDiv.style.display = "block";
@@ -1706,6 +1931,22 @@ function showNotification(msg) {
   setTimeout(() => box.remove(), 3000);
 }
 
+/** 展示页的「登录 / 注册 / 历史记录」跳到 /create?auth=login|register 或 ?open=history。 */
+function applyLandingIntent() {
+  const params = new URLSearchParams(window.location.search);
+  const auth = params.get("auth");
+  const open = params.get("open");
+  if (!auth && !open) return;
+  window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+  const loggedIn = Boolean(localStorage.getItem("token"));
+  if (open === "history") {
+    if (loggedIn) openHistory();
+    else showAuthModal("login");
+  } else if (!loggedIn && (auth === "login" || auth === "register")) {
+    showAuthModal(auth);
+  }
+}
+
 async function init() {
   setupAuthEvents();
   setupTopupEvents();
@@ -1719,11 +1960,16 @@ async function init() {
 
   state.contentPacks = catalogData.contentPacks || [];
   state.generationPlans = catalogData.generationPlans || [];
+  for (const plan of state.generationPlans) {
+    if (plan?.id && plan?.name) SAMPLE_PLAN_NAMES[plan.id] = plan.name;
+  }
   state.styles = catalogData.styles || [];
   state.ratios = catalogData.ratios || [];
   state.imageSizes = catalogData.imageSizes || [];
   state.config = { ...configData, apiKey: configData.apiKey || "" };
   state.defaultOutputDir = configData.defaultOutputDir || "";
+  const welcomeEl = document.getElementById("welcomePointsText");
+  if (welcomeEl && Number.isSafeInteger(configData.welcomePoints)) welcomeEl.textContent = configData.welcomePoints;
   state.activeContentPackId = state.contentPacks[0]?.id || "";
   const firstPlan = plansForActivePack()[0];
   state.selectedPlanId = firstPlan?.id || "";
@@ -1741,6 +1987,7 @@ async function init() {
     state.selectedModel = defaultModel;
   }
 
+  applyXhsPlaceholders();
   renderContentPackSelect();
   renderPlans();
   renderStyles();
@@ -1753,6 +2000,7 @@ async function init() {
   await loadItems();
   updateSelectionCount();
   setupMobileNav();
+  applyLandingIntent();
   logMessage(`内容配置已加载：${state.contentPacks.length} 个内容包，${state.generationPlans.length} 个生成方案。`);
 }
 
